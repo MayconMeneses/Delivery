@@ -19,9 +19,15 @@ import (
 	"github.com/delivery/backend/api"
 	"github.com/delivery/backend/internal/auth"
 	"github.com/delivery/backend/internal/httpapi"
+	"github.com/delivery/backend/internal/lai"
 )
 
 func newAPI(t *testing.T, svc *auth.Service) *httptest.Server {
+	t.Helper()
+	return newAPIWith(t, svc, nil)
+}
+
+func newAPIWith(t *testing.T, svc *auth.Service, geocoder lai.Provider) *httptest.Server {
 	t.Helper()
 	if svc == nil {
 		svc = auth.New(appPool)
@@ -30,7 +36,7 @@ func newAPI(t *testing.T, svc *auth.Service) *httptest.Server {
 	svc.IPLimit = 1_000_000
 	srv := httptest.NewServer(httpapi.New(httpapi.Config{
 		Auth: svc, AllowedOrigins: map[string]bool{"http://painel.teste": true},
-		Health: appPool.Ping, OpenAPI: api.OpenAPI,
+		Health: appPool.Ping, OpenAPI: api.OpenAPI, Geocoder: geocoder,
 	}))
 	t.Cleanup(srv.Close)
 	return srv
