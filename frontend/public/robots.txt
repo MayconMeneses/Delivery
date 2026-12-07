@@ -1,0 +1,3 @@
+# Sistema interno de operação: não indexar.
+User-agent: *
+Disallow: /
