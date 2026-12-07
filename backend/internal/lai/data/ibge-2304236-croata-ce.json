@@ -1,0 +1,17 @@
+{
+  "source": "IBGE - API de Localidades (servicodados.ibge.gov.br/api/v1/localidades)",
+  "license": "IBGE: dados públicos de livre utilização, citada a fonte",
+  "retrieved_at": "2026-12-07",
+  "state": "CE",
+  "municipality": { "ibge_id": "2304236", "name": "Croatá", "microregion": "Ibiapaba" },
+  "districts": [
+    { "ibge_id": "230423605", "name": "Croatá" },
+    { "ibge_id": "230423610", "name": "Barra do Sotero" },
+    { "ibge_id": "230423620", "name": "Betânia" },
+    { "ibge_id": "230423625", "name": "Lagoa da Cruz" },
+    { "ibge_id": "230423635", "name": "Repartição" },
+    { "ibge_id": "230423640", "name": "Santa Tereza" },
+    { "ibge_id": "230423645", "name": "Vista Alegre" },
+    { "ibge_id": "230423650", "name": "São Roque" }
+  ]
+}

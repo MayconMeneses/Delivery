@@ -7,6 +7,11 @@
 // Qualidade é categórica. Critério documentado de "forte": similaridade de palavras
 // (pg_trgm word_similarity) >= StrongThreshold depois da normalização app.lai_norm.
 // Não existe percentual de confiança exposto ao usuário.
+//
+// A similaridade vale nos dois sentidos: o texto digitado dentro do nome conhecido
+// ("flores" -> "Rua das Flores") e o nome conhecido dentro do texto digitado
+// ("betania croata" -> "Betânia"). O segundo sentido não usa o índice trigram;
+// com a base de um município isso é aceitável, mas precisa de revisão quando crescer.
 package lai
 
 import (
@@ -137,13 +142,13 @@ func searchStreets(ctx context.Context, tx pgx.Tx, text string, city any) ([]Sug
 	rows, err := tx.Query(ctx, `
 		WITH q AS (SELECT app.lai_norm($1) AS n),
 		hit AS (
-		  SELECT s.id, public.word_similarity(q.n, s.name_norm) AS sc, '' AS via
+		  SELECT s.id, greatest(public.word_similarity(q.n, s.name_norm), public.word_similarity(s.name_norm, q.n)) AS sc, '' AS via
 		    FROM app.lai_streets s, q
-		   WHERE q.n OPERATOR(public.<%) s.name_norm OR s.name_norm LIKE q.n || '%'
+		   WHERE q.n OPERATOR(public.<%) s.name_norm OR s.name_norm OPERATOR(public.<%) q.n OR s.name_norm LIKE q.n || '%'
 		  UNION ALL
-		  SELECT a.street_id, public.word_similarity(q.n, a.alias_norm), a.alias
+		  SELECT a.street_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), a.alias
 		    FROM app.lai_aliases a, q
-		   WHERE a.street_id IS NOT NULL AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm LIKE q.n || '%')
+		   WHERE a.street_id IS NOT NULL AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm OPERATOR(public.<%) q.n OR a.alias_norm LIKE q.n || '%')
 		),
 		best AS (SELECT DISTINCT ON (id) id, sc, via FROM hit ORDER BY id, sc DESC)
 		SELECT 'street:' || s.id, s.name, coalesce(d.name, ''), c.name, c.state_code, s.postal_code,
@@ -168,15 +173,15 @@ func searchLocalities(ctx context.Context, tx pgx.Tx, text string, city any) ([]
 	rows, err := tx.Query(ctx, `
 		WITH q AS (SELECT app.lai_norm($1) AS n),
 		hit AS (
-		  SELECT l.id, public.word_similarity(q.n, l.name_norm) AS sc, '' AS via
+		  SELECT l.id, greatest(public.word_similarity(q.n, l.name_norm), public.word_similarity(l.name_norm, q.n)) AS sc, '' AS via
 		    FROM app.lai_localities l, q
 		   WHERE l.kind IN ('district','community','rural_locality')
-		     AND (q.n OPERATOR(public.<%) l.name_norm OR l.name_norm LIKE q.n || '%')
+		     AND (q.n OPERATOR(public.<%) l.name_norm OR l.name_norm OPERATOR(public.<%) q.n OR l.name_norm LIKE q.n || '%')
 		  UNION ALL
-		  SELECT a.locality_id, public.word_similarity(q.n, a.alias_norm), a.alias
+		  SELECT a.locality_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), a.alias
 		    FROM app.lai_aliases a JOIN app.lai_localities l ON l.id = a.locality_id, q
 		   WHERE l.kind IN ('district','community','rural_locality')
-		     AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm LIKE q.n || '%')
+		     AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm OPERATOR(public.<%) q.n OR a.alias_norm LIKE q.n || '%')
 		),
 		best AS (SELECT DISTINCT ON (id) id, sc, via FROM hit ORDER BY id, sc DESC)
 		SELECT 'locality:' || l.id, '', l.name, c.name, coalesce(nullif(l.state_code, ''), c.state_code), '',
@@ -202,14 +207,14 @@ func searchCorrections(ctx context.Context, tx pgx.Tx, text string, city any) ([
 		WITH q AS (SELECT app.lai_norm($1) AS n)
 		SELECT 'correction:' || k.id, coalesce(s.name, ''), coalesce(d.name, ''), c.name, c.state_code,
 		       coalesce(s.postal_code, ''), `+point("k.location")+`,
-		       public.word_similarity(q.n, k.text_norm), k.text
+		       greatest(public.word_similarity(q.n, k.text_norm), public.word_similarity(k.text_norm, q.n)), k.text
 		  FROM app.lai_corrections k
 		  CROSS JOIN q
 		  LEFT JOIN app.lai_streets s ON s.id = k.street_id
 		  LEFT JOIN app.lai_localities d ON d.id = coalesce(k.locality_id, s.district_id)
 		  JOIN app.lai_localities c ON c.id = coalesce(s.city_id, d.parent_id)
 		 WHERE k.retired_at IS NULL
-		   AND (q.n OPERATOR(public.<%) k.text_norm OR k.text_norm LIKE q.n || '%')
+		   AND (q.n OPERATOR(public.<%) k.text_norm OR k.text_norm OPERATOR(public.<%) q.n OR k.text_norm LIKE q.n || '%')
 		   AND ($2::uuid IS NULL OR c.id = $2::uuid)
 		 ORDER BY 9 DESC
 		 LIMIT 20`, text, city)
