@@ -1,0 +1,30 @@
+# Go
+*.exe
+*.test
+*.out
+coverage.*
+
+# Node / frontend
+node_modules/
+dist/
+
+# Python
+__pycache__/
+.venv/
+
+# Ambiente e segredos
+.env
+.env.*
+!.env.example
+
+# Editor / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# credenciais locais de demonstração
+*.local.env
+
+# configuração local do Claude Code
+.claude/settings.local.json

@@ -1,0 +1,59 @@
+# Delivery: plataforma de gestão operacional
+
+SaaS multi-tenant para estabelecimentos gerirem pedidos, entregadores e entregas.
+Diretriz do produto: `prompt_mestre_delivery_v3.md`. Diagnóstico: [docs/m0-diagnostico.md](docs/m0-diagnostico.md).
+Estado atual e próximo passo: [docs/continuidade.md](docs/continuidade.md).
+
+## Rodar localmente (desenvolvimento)
+
+Pré-requisitos: Go 1.27+ e Docker Desktop.
+
+```powershell
+docker compose -f deploy/docker-compose.yml up -d
+```
+
+```powershell
+cd backend; $env:DELIVERY_REQUIRE_DB="1"; go test -count=1 ./...
+```
+
+Os testes aplicam as migrations no banco `delivery_test` com o papel `delivery_migrator` e executam os cenários com o papel `delivery_app` (sem superusuário e sem `BYPASSRLS`). As senhas de `deploy/` são fictícias e servem só para desenvolvimento.
+
+## Estrutura
+
+```
+backend/            Go (monólito modular)
+  cmd/migrate       aplica migrations
+  migrations/       SQL versionado (goose), embutido no binário
+  internal/         tenancy, access, customers, orders, couriers, deliveries, audit, idempotency
+deploy/             docker-compose de desenvolvimento (PostGIS)
+docs/               diagnóstico, continuidade
+```
+
+## Subir a API localmente
+
+```powershell
+cd backend
+$env:DELIVERY_APP_DSN="postgres://delivery_app:dev_app_pw@localhost:5433/delivery?sslmode=disable"
+go run ./cmd/migrate   # usa DELIVERY_MIGRATOR_DSN
+go run ./cmd/api       # escuta em 127.0.0.1:8080; contrato em /api/v1/openapi.yaml
+```
+
+Variáveis: `DELIVERY_ADDR`, `DELIVERY_COOKIE_SECURE=1` (obrigatório fora de localhost), `DELIVERY_COOKIE_NAME`, `DELIVERY_ALLOWED_ORIGINS`.
+
+## Ambiente de demonstração completo (API + telas)
+
+```powershell
+# 1) banco e migrations (ver acima); 2) dados fictícios — escolha uma senha local de 10+ caracteres
+cd backend
+$env:DELIVERY_APP_DSN="postgres://delivery_app:dev_app_pw@localhost:5433/delivery?sslmode=disable"
+$env:DELIVERY_SEED_PASSWORD="<sua-senha-local>"
+go run ./cmd/seed
+# 3) API aceitando o painel local
+$env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
+go run ./cmd/api
+# 4) em outro terminal
+cd frontend; npm install; npm run dev   # http://localhost:5173
+```
+
+Usuários do seed: `dono@demo.invalid` (painel) e `entregador@demo.invalid` (tela do entregador), ambos com a senha escolhida.
+Testes do frontend: `npm test`; checagem de tipos: `npm run typecheck`.

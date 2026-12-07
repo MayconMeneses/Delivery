@@ -1,0 +1,103 @@
+# Registro de continuidade
+
+- **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06** (relatório de aceite abaixo). Próximo: M2.
+- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git iniciado em `main`, **sem commits** (o dono ainda não pediu).
+- **Bloqueio:** nenhum.
+- **Autorizações:** desenvolver conforme a diretriz. Commits somente quando o dono pedir.
+
+## Feito em 2026-12-06 (M1, parte 1)
+
+| Requisito | Estado | Evidência |
+|---|---|---|
+| RQ-M1-01 Tenant + RLS + FKs compostas | implementado e validado | `TestAppRoleAndRLSConfiguration`, `TestCrossTenantIsolation` |
+| RQ-M1-02 Autenticação | implementado e validado (camada de serviço): Argon2id, login, sessão com token só em hash, logout, revogação, limite por e-mail e por IP; MFA e recuperação de senha pendentes | `TestPasswordHashAndVerify`, `TestLoginAndLogout`, `TestLoginRateLimit` |
+| RQ-M1-03 Permissões por perfil | matriz por ação implementada e aplicada em `auth.InSession` | `internal/access/permissions_test.go`, `TestPermissionMatrixEnforcedPerSession` |
+| RQ-M1-04 Clientes e endereços | implementado e validado (parte 5): criar, buscar, editar com versão, listar endereços, editar e arquivar endereço | `TestHTTPPilotFlow` |
+| RQ-M1-05 Snapshot do endereço | implementado e validado | `TestAddressChangeKeepsOrderSnapshot` |
+| RQ-M1-06 Pedidos, centavos, cancelamento | implementado e validado | `TestSubtotal`, `TestCanAdvance`, `TestCancelBeforePickupPreservesHistory` |
+| RQ-M1-07 Entregadores e disponibilidade | implementado e validado | `TestAssignRevalidatesCourierAvailability` |
+| RQ-M1-08 Atribuição concorrente | implementado e validado | `TestConcurrentAssignment` (5 rodadas por execução) |
+| RQ-M1-09 Idempotência | implementado e validado | `TestIdempotentAssignment` |
+| RQ-M1-10 Fluxo do entregador | domínio, API e tela validados (navegador, 375 px) | `TestPilotFlowAndStateRules`, `TestDeliveryFailure` |
+| Corrida cancelamento × coleta | corrigido e validado (havia deadlock 40P01) | `TestConcurrentCancelVsPickup` (5 rodadas por execução) |
+| RQ-M1-11 Auditoria imutável para a app | implementado e validado | `TestPilotFlowAndStateRules` (UPDATE e DELETE negados) |
+| RQ-M1-12 Sessão revogada + comandos atrasados | implementado e validado | `TestRevokedSessionRejectsLateCommands`, `TestRevocationRacesWithCommand` (5 rodadas; os dois desfechos observados) |
+| RQ-M1-13 OpenAPI 3.1 | implementado e validado: `backend/api/openapi.yaml`, servido em `/api/v1/openapi.yaml` | `TestOpenAPIMatchesRoutes`, `TestOpenAPIDocumentIsValid` + controle negativo, toda resposta dos testes HTTP validada contra o contrato (parte 5) |
+
+Verificações executadas: `gofmt`, `go vet ./...`, `go test ./...` com banco obrigatório, `go test -race ./internal/...` e cenários repetidos 3 vezes (30/30 PASS: 10 testes × 3). Sem banco, os testes de integração **falham**; `DELIVERY_SKIP_DB=1` pula de forma explícita (NOT_RUN). Banco: `postgis/postgis:17-3.5` via `deploy/docker-compose.yml` (porta 5433).
+Não executado: `govulncheck` e fuzzing.
+
+## Feito em 2026-12-06 (M1, parte 2: login, sessões, permissões)
+- Migração `00002_sessions.sql`: tabelas `sessions` e `login_throttle` com RLS forçado; leitura de `users` liberada só para o e-mail que o backend nomeia no login (`app.auth_email`).
+- `internal/auth`: `Login`, `InSession` (valida sessão + permissão na MESMA transação do comando, com `FOR SHARE` na sessão e no vínculo), `Logout`, `RevokeSession`, `RevokeUserSessions`.
+- `internal/access/permissions.go`: matriz perfil × ação, negação por padrão.
+- Verificações: `go vet` limpo; `go test -race ./...` ok; cenários 3 vezes = 45/45 PASS (15 testes × 3).
+- Não executado: `govulncheck`, fuzzing.
+
+## Feito em 2026-12-06 (M1, parte 3: API HTTP)
+- `internal/httpapi`: 27 rotas em `net/http`; erros RFC 9457; corpo máximo de 1 MiB e campos desconhecidos recusados; cabeçalhos de segurança; log JSON por requisição com `X-Request-ID`, sem corpo.
+- Sessão em cookie HttpOnly + SameSite=Strict (Secure configurável). CSRF: métodos que alteram estado exigem `X-CSRF-Protection: 1` e, se houver `Origin`, ela precisa estar na lista permitida.
+- Comandos POST de domínio exigem `Idempotency-Key`; reenvio devolve a resposta original com `Idempotent-Replayed: true`.
+- Novas consultas: painel de pedidos em aberto (`orders.ListActive`), lista de entregadores, tarefas do entregador (`courierview`, só o necessário para entregar).
+- Entregador: altera só a própria situação (available/offline) e só vê as próprias entregas (as outras aparecem como 404).
+- `cmd/api`: servidor com timeouts e desligamento gracioso. Smoke test real: `/healthz` 200, OpenAPI 200, `/api/v1/me` sem sessão 401.
+- Verificações: `go vet` limpo; `go test -race ./...` ok; cenários 3 vezes = 54/54 PASS (18 testes × 3), incluindo `TestHTTPAuthCSRFAndHeaders` e `TestHTTPPilotFlow`.
+- Não executado: `govulncheck`, fuzzing, validação do YAML por ferramenta OpenAPI externa (só a paridade de rotas foi testada).
+
+## Feito em 2026-12-06 (M1, parte 4: telas)
+- `frontend/`: Vue 3.5 + TypeScript 6 + Vite 8 + vue-router 5; sem biblioteca de UI.
+- Telas: login (mensagens para senha errada, limite de tentativas e sessão expirada), painel de pedidos (filtros, novo pedido com busca/cadastro de cliente e endereço, itens em reais convertidos para centavos sem ponto flutuante, preparo, atribuição/reatribuição, cancelamento com motivo, aviso de conflito de versão, atualização a cada 15 s) e visão do entregador (situação disponível/offline, tarefas com endereço, referência, ligar, abrir no mapa via `geo:`, valor a cobrar, coletar, sair, entregar, insucesso com motivo).
+- Chave de idempotência por intenção (`lib/intent.ts`): falha de rede mantém a chave para o reenvio; sucesso ou erro definitivo troca.
+- Backend: novas rotas `GET /customers/{id}/addresses` e `GET /courier/me`; `customer_name` no painel; comando `cmd/seed` (dados fictícios; senha via `DELIVERY_SEED_PASSWORD`, guardada localmente em `deploy/dev-seed.local.env`, fora do Git).
+- Verificações: `vue-tsc` limpo; Vitest 27/27 (inclui bug real corrigido: "12,3,4" era aceito como valor); `vite build` ok; Go `go test -race ./...` ok.
+- Teste no navegador embutido (localhost): senha errada → mensagem; login do dono → painel; novo pedido R$ 45,90 + R$ 7,00 = R$ 52,90; atribuição; pronto; logout; login do entregador em 375 px → coletar, sair, entregar → lista vazia; entregador abrindo /painel é levado a /entregador. Corrigido no caminho: estouro horizontal nos cartões e na linha de itens.
+- Não verificado: leitor de tela, contraste medido por ferramenta, navegadores além do Chromium embutido, fila offline real (hoje só reenvio manual seguro), tempo real (polling).
+
+## Feito em 2026-12-06 (M1, parte 5: pendências antes do aceite)
+- **Vulnerabilidades:** `govulncheck` achou 8 falhas da biblioteca padrão do go1.27.0; corrigido fixando `toolchain go1.27.4` no `go.mod`; nova varredura: nenhuma vulnerabilidade. `npm audit`: 0. Nesta rodada final o `govulncheck` não pôde ser repetido (o bloqueio de permissões negou baixar a ferramenta via `go run ...@latest`); as dependências não mudaram desde a varredura limpa.
+- **OpenAPI por ferramenta:** `libopenapi-validator` v0.16.5 (biblioteca Go fixada no `go.mod`; o `npx @redocly/cli` foi negado pelo bloqueio de permissões). `TestOpenAPIDocumentIsValid` (metaesquema 3.1) com controle negativo; toda resposta real dos testes HTTP é validada contra o contrato. Divergências achadas e corrigidas: esquema `Address` recusava o próprio `id`; códigos 403/422 sem documentação (todas as 29 operações têm resposta `default` Problem). Resultado: 0 violações.
+- **Fuzzing (60 s cada):** `FuzzDecode` (decodificador JSON da API) 394.876 execuções, PASS; `FuzzSubtotal` (soma em centavos conferida com `big.Int`) 888.058 execuções, PASS. Teste extra: corpo acima de 1 MiB recusado.
+- **Acessibilidade:** Lighthouse acessibilidade 100 em login (celular), painel com formulário (desktop), painel com cartão de pedido e visão do entregador (375 px). Teclado: ordem de Tab lógica e foco visível em todos os controles. Corrigido no caminho: favicon ausente (404 no console) e `robots.txt` inválido (caía no SPA); Boas práticas 100.
+- **Lacuna do RQ-M1-04 fechada:** `PUT /customers/{id}` (edição com `expected_version`, versão antiga → 409) e `POST /addresses/{id}/archive` (repetir → 409; endereço arquivado some da lista; pedido já entregue mantém o snapshot). Busca de clientes agora escapa `%`, `_` e `\` (antes `%` digitado virava curinga).
+- **Verificações finais:** `gofmt` limpo, `go vet` limpo, `go test -race ./...` com banco obrigatório ok, cenários 3 vezes = 54/54 PASS (18 testes × 3); frontend `vue-tsc` limpo, Vitest 27/27, `vite build` ok, `npm audit` 0.
+
+## Relatório de aceite do M1
+
+| Requisito | Estado | Evidência principal |
+|---|---|---|
+| RQ-M1-01 Tenant, RLS, FKs compostas | PASS | `TestAppRoleAndRLSConfiguration`, `TestCrossTenantIsolation`, 404 entre tenants nos testes HTTP |
+| RQ-M1-02 Autenticação | PASS no escopo do M1 (MFA e recuperação de senha ficam para depois) | `TestLoginAndLogout`, `TestLoginRateLimit`, tela de login no navegador |
+| RQ-M1-03 Permissões por perfil | PASS | `permissions_test.go`, `TestPermissionMatrixEnforcedPerSession` |
+| RQ-M1-04 Clientes e endereços | PASS | `TestHTTPPilotFlow` |
+| RQ-M1-05 Snapshot do endereço | PASS | `TestAddressChangeKeepsOrderSnapshot`, arquivamento em `TestHTTPPilotFlow` |
+| RQ-M1-06 Pedidos em centavos, cancelamento | PASS | `TestSubtotal`, `FuzzSubtotal`, `TestCancelBeforePickupPreservesHistory` |
+| RQ-M1-07 Entregadores e disponibilidade | PASS | `TestAssignRevalidatesCourierAvailability` |
+| RQ-M1-08 Atribuição concorrente | PASS | `TestConcurrentAssignment` |
+| RQ-M1-09 Idempotência | PASS | `TestIdempotentAssignment`, reenvio em `TestHTTPPilotFlow` |
+| RQ-M1-10 Fluxo do entregador | PASS | `TestPilotFlowAndStateRules`, `TestDeliveryFailure`, navegador em 375 px |
+| RQ-M1-11 Auditoria imutável | PASS | `TestPilotFlowAndStateRules` |
+| RQ-M1-12 Sessão revogada × comando atrasado | PASS | `TestRevokedSessionRejectsLateCommands`, `TestRevocationRacesWithCommand` |
+| RQ-M1-13 OpenAPI 3.1 | PASS | paridade de rotas, validação do documento e das respostas |
+
+NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; repetição final do `govulncheck` nesta rodada; teste de carga; fila offline real e tempo real (escopo do M2).
+
+## Decisões técnicas registradas
+- Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
+- Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
+- O módulo `deliveries` também muda o status do pedido nos passos de entrega (saiu, entregue, insucesso). Isso evita dependência circular com `orders`.
+- `users` aceita INSERT de qualquer contexto (`WITH CHECK (true)`): quem controla o cadastro e o convite é o backend. Revisar no modelo de ameaças.
+- Limpeza de chaves de idempotência expiradas ainda não existe (job futuro).
+- Ordem de bloqueio obrigatória: entregador -> pedido -> entrega (documentada em `deliveries`). `40P01`/`40001` viram `ErrConflict` como proteção extra.
+- Risco registrado para o modelo de ameaças: `users.email` é único na plataforma inteira, então convidar um e-mail que já existe em outro tenant revela que ele está cadastrado. Tratar no fluxo de convite (resposta neutra).
+
+- Sessão: token aleatório de 32 bytes; o banco guarda só o SHA-256. Validade absoluta de 12 h; sem expiração por inatividade ainda.
+- Limite de login: janela fixa de 15 min, 5 tentativas por e-mail e 20 por IP. A tentativa é contada ANTES de conferir a senha, então o teto vale com tentativas paralelas. Login bem-sucedido zera o contador do e-mail. E-mail inexistente gasta o mesmo Argon2id e devolve a mesma mensagem.
+- Comando que chega com sessão revogada é recusado antes de consumir a chave de idempotência; após novo login, a mesma chave vale uma única vez.
+- Risco conhecido: dois gerentes revogando a sessão um do outro ao mesmo tempo podem gerar deadlock, que vira `ErrConflict` (repetir resolve).
+- Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
+
+## Próximo passo executável
+1. Aceite do M1 pelo dono (e commit, se ele pedir).
+2. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
+3. M2: tempo real (WebSocket), mapa (decisão D-03), fila offline do entregador (PWA).

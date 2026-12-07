@@ -1,0 +1,174 @@
+// Cliente da API. Regras do contrato (backend/api/openapi.yaml):
+// - sessão por cookie HttpOnly (o JavaScript nunca vê o token);
+// - todo método que altera estado leva X-CSRF-Protection: 1;
+// - comandos levam Idempotency-Key; repetir a MESMA intenção deve reutilizar a MESMA chave.
+
+export type Role = 'owner' | 'manager' | 'dispatcher' | 'attendant' | 'courier' | 'auditor'
+
+export interface Me {
+  user_id: string
+  tenant_id: string
+  session_id: string
+  role: Role
+  permissions: string[]
+}
+
+export interface Customer { id: string; name: string; phone: string; notes: string; version: number }
+
+export interface AddressInput {
+  label?: string
+  street: string
+  number?: string
+  complement?: string
+  district?: string
+  city: string
+  state: string
+  postal_code?: string
+  reference?: string
+  lat?: number | null
+  lng?: number | null
+  location_confirmed?: boolean
+}
+export interface Address extends AddressInput { id: string; customer_id: string; quality: string; version: number }
+
+export interface AddressSnapshot {
+  street: string; number: string; complement: string; district: string; city: string; state: string
+  postal_code: string; reference: string; lat: number | null; lng: number | null; quality: string
+}
+
+export interface Order {
+  id: string
+  customer_id: string
+  status: string
+  subtotal_cents: number
+  delivery_fee_cents: number
+  total_cents: number
+  payment_method: string
+  payment_status: string
+  address: AddressSnapshot
+  version: number
+  delivery_id?: string
+}
+
+export interface BoardItem extends Order {
+  delivery_status: string
+  delivery_version: number
+  courier_id?: string
+  customer_name: string
+}
+
+export interface Courier { id: string; user_id?: string; name: string; phone: string; vehicle: string; status: string; version: number }
+export interface Delivery { id: string; order_id: string; status: string; courier_id?: string; failure_reason?: string; version: number }
+
+export interface CourierTask {
+  delivery: Delivery
+  order_status: string
+  address: AddressSnapshot
+  total_cents: number
+  payment_method: string
+  payment_status: string
+  customer_name: string
+  customer_phone: string
+}
+
+export interface OrderItemInput { description: string; quantity: number; unit_price_cents: number }
+
+/** Erro da API no formato RFC 9457. status 0 = falha de rede. */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    detail: string,
+    public readonly retryAfter?: number,
+  ) {
+    super(detail)
+    this.name = 'ApiError'
+  }
+  get isNetwork() { return this.status === 0 }
+  get isConflict() { return this.status === 409 }
+  get isUnauthenticated() { return this.status === 401 }
+}
+
+export function newKey(): string {
+  return crypto.randomUUID()
+}
+
+type Fetch = typeof fetch
+let fetchImpl: Fetch = (...args) => fetch(...args)
+/** Só para testes. */
+export function setFetch(f: Fetch) { fetchImpl = f }
+
+let onUnauthenticated: (() => void) | undefined
+export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn }
+
+export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (method !== 'GET' && method !== 'HEAD') headers['X-CSRF-Protection'] = '1'
+  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
+
+  let res: Response
+  try {
+    res = await fetchImpl(path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'network', 'Sem conexão com o servidor. Confira a internet e tente de novo.')
+  }
+  if (res.status === 204) return undefined as T
+  const text = await res.text()
+  let data: unknown = undefined
+  if (text) {
+    try { data = JSON.parse(text) } catch { data = undefined }
+  }
+  if (!res.ok) {
+    const p = (data ?? {}) as { code?: string; detail?: string }
+    const retry = Number(res.headers.get('Retry-After') ?? '') || undefined
+    const err = new ApiError(res.status, p.code ?? 'http_' + res.status, p.detail ?? `Erro ${res.status}`, retry)
+    if (err.isUnauthenticated && path !== '/api/v1/auth/login') onUnauthenticated?.()
+    throw err
+  }
+  return data as T
+}
+
+const enc = encodeURIComponent
+
+export const api = {
+  login: (email: string, password: string) =>
+    request<{ role: Role; tenant_id: string; user_id: string }>('POST', '/api/v1/auth/login', { email, password }),
+  logout: () => request<void>('POST', '/api/v1/auth/logout'),
+  me: () => request<Me>('GET', '/api/v1/me'),
+
+  searchCustomers: (q: string) => request<Customer[]>('GET', '/api/v1/customers?q=' + enc(q)),
+  createCustomer: (c: { name: string; phone: string }, key: string) =>
+    request<Customer>('POST', '/api/v1/customers', c, key),
+  listAddresses: (customerId: string) => request<Address[]>('GET', `/api/v1/customers/${enc(customerId)}/addresses`),
+  addAddress: (customerId: string, a: AddressInput, key: string) =>
+    request<Address>('POST', `/api/v1/customers/${enc(customerId)}/addresses`, a, key),
+
+  board: () => request<BoardItem[]>('GET', '/api/v1/orders'),
+  createOrder: (o: {
+    customer_id: string; address_id: string; items: OrderItemInput[]
+    delivery_fee_cents: number; payment_method: string; notes?: string
+  }, key: string) => request<Order>('POST', '/api/v1/orders', o, key),
+  advanceOrder: (id: string, to: string, expected_version: number, key: string) =>
+    request<Order>('POST', `/api/v1/orders/${enc(id)}/advance`, { to, expected_version }, key),
+  cancelOrder: (id: string, reason: string, expected_version: number, key: string) =>
+    request<Order>('POST', `/api/v1/orders/${enc(id)}/cancel`, { reason, expected_version }, key),
+
+  couriers: () => request<Courier[]>('GET', '/api/v1/couriers'),
+  assign: (deliveryId: string, courier_id: string, expected_version: number, key: string) =>
+    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/assign`, { courier_id, expected_version }, key),
+
+  myCourier: () => request<Courier>('GET', '/api/v1/courier/me'),
+  setCourierStatus: (id: string, status: string, key: string) =>
+    request<Courier>('POST', `/api/v1/couriers/${enc(id)}/status`, { status }, key),
+  tasks: () => request<CourierTask[]>('GET', '/api/v1/courier/tasks'),
+  step: (deliveryId: string, step: 'pickup' | 'depart' | 'complete', expected_version: number, key: string) =>
+    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, { expected_version }, key),
+  fail: (deliveryId: string, reason: string, expected_version: number, key: string) =>
+    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/fail`, { reason, expected_version }, key),
+}

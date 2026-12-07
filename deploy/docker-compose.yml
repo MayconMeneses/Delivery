@@ -1,0 +1,22 @@
+# Ambiente de DESENVOLVIMENTO. Senhas fictícias, nunca usar em produção.
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    container_name: delivery-db
+    environment:
+      POSTGRES_USER: delivery_admin
+      POSTGRES_PASSWORD: dev_admin_pw
+      POSTGRES_DB: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - delivery-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery_admin -d delivery"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  delivery-pgdata:
