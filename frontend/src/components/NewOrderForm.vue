@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { api, ApiError, newKey, type Address, type AddressSuggestion, type Customer } from '../lib/api'
-import { applySuggestion, emptyAddressForm, keepProvenance, precisionLabel } from '../lib/addressPick'
+import { applySuggestion, confirmMarker, emptyAddressForm, formPrecision, keepProvenance, precisionLabel } from '../lib/addressPick'
 import AddressSearch from './AddressSearch.vue'
+import MarkerPicker from './MarkerPicker.vue'
+import { mapKey } from '../lib/mapConfig'
 import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, parseReais, shortId } from '../lib/format'
 import { paymentMethod } from '../lib/labels'
@@ -72,8 +74,15 @@ function onPick(s: AddressSuggestion, numberHint: string) {
   picked.value = s
 }
 function clearPick() {
-  Object.assign(newAddress, { lat: null, lng: null, source: 'manual', source_ref: '' })
+  Object.assign(newAddress, { lat: null, lng: null, location_confirmed: false, source: 'manual', source_ref: '' })
   picked.value = null
+}
+// Marcador manual: abre o mapa; só grava no formulário quando a pessoa confirma.
+const markerOpen = ref(false)
+const hasMap = mapKey() !== ''
+function onMarker(lat: number, lng: number) {
+  Object.assign(newAddress, confirmMarker(newAddress, lat, lng))
+  markerOpen.value = false
 }
 watch(() => [newAddress.street, newAddress.district, newAddress.city, newAddress.state], () => {
   Object.assign(newAddress, keepProvenance(newAddress, picked.value))
@@ -99,12 +108,14 @@ async function createAddress() {
         street: newAddress.street.trim(), number: newAddress.number.trim(), complement: newAddress.complement.trim(),
         district: newAddress.district.trim(), city: newAddress.city.trim(), state: newAddress.state.trim().toUpperCase(),
         postal_code: newAddress.postal_code.trim(), reference: newAddress.reference.trim(),
-        lat: newAddress.lat, lng: newAddress.lng, source: newAddress.source, source_ref: newAddress.source_ref,
+        lat: newAddress.lat, lng: newAddress.lng, location_confirmed: newAddress.location_confirmed,
+        source: newAddress.source, source_ref: newAddress.source_ref,
       }, k))
     addresses.value = [a, ...addresses.value]
     addressId.value = a.id
     Object.assign(newAddress, { open: false, ...emptyAddressForm() })
     picked.value = null
+    markerOpen.value = false
   })
 }
 const selectedAddress = computed(() => addresses.value.find((a) => a.id === addressId.value))
@@ -211,7 +222,7 @@ async function run(fn: () => Promise<void>) {
       <div v-else class="grid2">
         <div class="span2"><AddressSearch @pick="onPick" /></div>
         <p v-if="newAddress.source !== 'manual'" class="span2 picked">
-          Escolhido: {{ picked?.label }} · {{ precisionLabel(newAddress.lat == null ? 'unknown' : (picked?.precision ?? 'unknown')) }}
+          Escolhido: {{ picked?.label }}
           <button type="button" class="btn-link" @click="clearPick">usar preenchimento manual</button>
         </p>
         <div class="field"><label for="na-street">Rua</label><input id="na-street" v-model="newAddress.street" /></div>
@@ -222,7 +233,14 @@ async function run(fn: () => Promise<void>) {
         <div class="field"><label for="na-state">UF</label><input id="na-state" v-model="newAddress.state" maxlength="2" /></div>
         <div class="field"><label for="na-cep">CEP</label><input id="na-cep" v-model="newAddress.postal_code" inputmode="numeric" maxlength="9" /></div>
         <div class="field span2"><label for="na-ref">Referência</label><input id="na-ref" v-model="newAddress.reference" placeholder="Ex.: portão azul, ao lado da padaria" /></div>
-        <p class="muted span2">Sem mapa nesta versão: a localização fica aproximada (vinda da busca) ou não confirmada.</p>
+        <div class="span2 stack location">
+          <p class="muted" role="status">Localização: {{ precisionLabel(formPrecision(newAddress, picked)) }}</p>
+          <p v-if="!hasMap" class="muted">Mapa não configurado: a localização fica a da busca, ou sem localização.</p>
+          <button v-else-if="!markerOpen" class="btn" type="button" @click="markerOpen = true">
+            {{ newAddress.location_confirmed ? 'Mudar a porta no mapa' : 'Marcar a porta no mapa' }}
+          </button>
+          <MarkerPicker v-else :lat="newAddress.lat" :lng="newAddress.lng" @confirm="onMarker" @cancel="markerOpen = false" />
+        </div>
         <button class="btn" type="button" :disabled="busy" @click="createAddress">Salvar endereço</button>
       </div>
       <p v-if="selectedAddress?.reference" class="muted">Referência: {{ selectedAddress.reference }}</p>
@@ -259,6 +277,7 @@ async function run(fn: () => Promise<void>) {
 </template>
 
 <style scoped>
+.location p { margin: 0; }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; margin: 0; }
 legend { font-weight: 700; padding: 0 .3rem; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }

@@ -60,6 +60,7 @@ $env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
 go run ./cmd/api
 # 4) em outro terminal
 cd frontend; npm install; npm run dev   # http://localhost:5173
+# mapa (opcional): copie frontend/.env.example para frontend/.env.local e coloque a chave da Geoapify
 ```
 
 Usuários do seed: `dono@demo.invalid` (painel) e `entregador@demo.invalid` (tela do entregador), ambos com a senha escolhida.

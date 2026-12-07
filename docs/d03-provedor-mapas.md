@@ -1,5 +1,7 @@
 # D-03: provedor de mapas e geocodificação (dossiê para decisão)
 
+**Decisão do dono em 2026-12-07: Geoapify** (opção recomendada abaixo).
+
 Levantado em 2026-12-07, lendo as páginas oficiais no navegador. Preços em dólar e sujeitos a mudança; conferir de novo antes de contratar. Região inicial: Croatá-CE (município pequeno, área rural grande).
 
 ## O que o sistema precisa

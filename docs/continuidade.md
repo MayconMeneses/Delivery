@@ -1,11 +1,11 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b e 2c feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana retenção de 180 dias e medição da qualidade). Mapa e provedor dependem de D-03.
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b, 2c e 3a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana, retenção de 180 dias, medição da qualidade, mapa Geoapify com marcador manual). Falta a chave da Geoapify (dono) e o autocomplete externo (só se as métricas pedirem).
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
 - **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
-- **Decisões:** D-02 resolvida: região inicial **Croatá-CE**. Pendente: D-03 (provedor de mapas/geocodificação). Ver seção do M2.
+- **Decisões:** D-02 resolvida: região inicial **Croatá-CE**. D-03 resolvida em 2026-12-07: **Geoapify** (mapa de fundo com dados OSM, camada grátis), sem geocodificação externa por enquanto. Ver `docs/d03-provedor-mapas.md`.
 
 ## Feito em 2026-12-06 (M1, parte 1)
 
@@ -133,6 +133,17 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Verificações: `TestHTTPAddressMetrics` (contrato OpenAPI validado; entregador recebe 403; período inválido 422; ponto aceito a ~15 m do anterior gera mediana entre 10 e 20 m; outro tenant não vê nada). `go test -race ./...` sem falhas; cenários 3 vezes PASS; frontend 44 testes e build ok. Navegador (localhost): quadro mostra os dados do banco de desenvolvimento; em 375 px sem rolagem horizontal (a tabela tinha alargado a página e foi corrigida).
 - NOT_RUN: leitor de tela.
 
+## Feito em 2026-12-07 (M2, parte 3a: mapa Geoapify e marcador manual)
+- **D-03 decidida pelo dono:** Geoapify (recomendação do dossiê).
+- Frontend: Leaflet 1.9.4 (versão fixa) com as imagens `osm-bright` da Geoapify e a atribuição do exemplo oficial (Geoapify, OpenMapTiles, OpenStreetMap). O Leaflet só é baixado quando um mapa abre (arquivo separado, ~43 kB gzip).
+- Chave em `VITE_GEOAPIFY_KEY` (`frontend/.env.local`, fora do Git; modelo `.env.example`). Chave de mapa no navegador é sempre visível: **restringir ao domínio** no painel da Geoapify. Sem chave, tudo funciona sem mapa e as telas avisam.
+- Novo pedido: "Marcar a porta no mapa" abre o mapa (no ponto da sugestão ou no centro configurado em `VITE_MAP_DEFAULT_CENTER`); clique ou "Marcar o centro do mapa" (teclado) escolhe o ponto; só "Confirmar este ponto" grava no formulário. O servidor já tratava `location_confirmed` como precisão `point` e qualidade `confirmed_manual` (sem mudança no backend). Mudar rua/bairro/cidade de uma sugestão descarta também o ponto marcado.
+- Revisão dos pontos da porta: "Ver no mapa" mostra o ponto do entregador (com o círculo de precisão do GPS) e a localização atual; sem chave, continua o link externo.
+- Produção: a política de segurança de conteúdo (CSP) do site do painel precisa liberar `https://maps.geoapify.com` para imagens (o site do painel ainda não tem CSP própria; entra no M7).
+- Verificações: 52 testes de frontend PASS (novos: configuração do mapa e marcador); checagem de tipos e build ok. Navegador (localhost): sem chave aparece o aviso e o botão some; com chave **falsa** de teste o Leaflet abriu com a atribuição, o clique marcou o ponto, confirmar e salvar gravou `manual|point|confirmed_manual` com a coordenada clicada (conferido no banco); em 375 px sem rolagem horizontal e o botão de teclado funciona.
+- NOT_RUN: com chave real da Geoapify (o dono ainda não criou); mapa na revisão de pontos no navegador (não havia ponto pendente; coberto só por checagem de tipos); leitor de tela.
+- Observação: com a chave falsa as imagens do mapa apareceram mesmo assim; não foi possível ver o código de resposta (imagens de outro site). POSSÍVEL que a Geoapify sirva imagens sem validar a chave em alguns casos; conferir com a chave real.
+
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
 - **D-03, provedor de mapas e geocodificação:** dossiê com fontes oficiais e recomendação em `docs/d03-provedor-mapas.md` (2026-12-07). Resumo anterior: agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
@@ -156,7 +167,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Dono: decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
-2. M2, parte 3 (depois de D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
+1. Dono: criar conta na Geoapify, gerar a chave restrita ao domínio e colocá-la em `frontend/.env.local` (modelo em `frontend/.env.example`); autorizar (ou não) a importação de ruas do CNEFE para Croatá.
+2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
