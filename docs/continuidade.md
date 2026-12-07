@@ -135,7 +135,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
-- **D-03, provedor de mapas e geocodificação:** agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
+- **D-03, provedor de mapas e geocodificação:** dossiê com fontes oficiais e recomendação em `docs/d03-provedor-mapas.md` (2026-12-07). Resumo anterior: agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
   1. Google Maps Platform (Geocoding/Places): boa cobertura no Brasil; cobrança por uso; termos restringem cache e exibição em mapa de outro fornecedor.
   2. Fornecedor com dados OpenStreetMap (Nominatim/Photon operado por terceiros, ou instância própria): licença ODbL (atribuição e compartilhamento pela mesma licença em bases derivadas); qualidade varia muito por cidade. A instância pública do Nominatim não pode ser usada para autocomplete (§14).
   3. Só base local + marcador manual no início: custo zero de provedor, mais trabalho de curadoria; exige ao menos os tiles do mapa (também é decisão de fornecedor).
