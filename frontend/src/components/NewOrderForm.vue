@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { api, ApiError, newKey, type Address, type Customer } from '../lib/api'
+import { api, ApiError, newKey, type Address, type AddressSuggestion, type Customer } from '../lib/api'
+import { applySuggestion, emptyAddressForm, keepProvenance, precisionLabel } from '../lib/addressPick'
+import AddressSearch from './AddressSearch.vue'
 import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, parseReais, shortId } from '../lib/format'
 import { paymentMethod } from '../lib/labels'
@@ -61,7 +63,22 @@ async function createCustomer() {
 // 2. Endereço
 const addresses = ref<Address[]>([])
 const addressId = ref('')
-const newAddress = reactive({ open: false, street: '', number: '', complement: '', district: '', city: '', state: '', reference: '' })
+const newAddress = reactive({ open: false, ...emptyAddressForm() })
+// Sugestão escolhida explicitamente; se a pessoa editar rua/bairro/cidade/UF depois, a origem volta a ser manual.
+const picked = ref<AddressSuggestion | null>(null)
+
+function onPick(s: AddressSuggestion, numberHint: string) {
+  Object.assign(newAddress, applySuggestion(newAddress, s, numberHint))
+  picked.value = s
+}
+function clearPick() {
+  Object.assign(newAddress, { lat: null, lng: null, source: 'manual', source_ref: '' })
+  picked.value = null
+}
+watch(() => [newAddress.street, newAddress.district, newAddress.city, newAddress.state], () => {
+  Object.assign(newAddress, keepProvenance(newAddress, picked.value))
+  if (newAddress.source === 'manual') picked.value = null
+})
 
 async function loadAddresses() {
   if (!customer.value) return
@@ -78,10 +95,16 @@ async function createAddress() {
   }
   await run(async () => {
     const a = await withIntent(`address:${formId}`, (k) =>
-      api.addAddress(customer.value!.id, { ...newAddress, state: newAddress.state.trim().toUpperCase() }, k))
+      api.addAddress(customer.value!.id, {
+        street: newAddress.street.trim(), number: newAddress.number.trim(), complement: newAddress.complement.trim(),
+        district: newAddress.district.trim(), city: newAddress.city.trim(), state: newAddress.state.trim().toUpperCase(),
+        postal_code: newAddress.postal_code.trim(), reference: newAddress.reference.trim(),
+        lat: newAddress.lat, lng: newAddress.lng, source: newAddress.source, source_ref: newAddress.source_ref,
+      }, k))
     addresses.value = [a, ...addresses.value]
     addressId.value = a.id
-    newAddress.open = false
+    Object.assign(newAddress, { open: false, ...emptyAddressForm() })
+    picked.value = null
   })
 }
 const selectedAddress = computed(() => addresses.value.find((a) => a.id === addressId.value))
@@ -180,19 +203,26 @@ async function run(fn: () => Promise<void>) {
         <label :for="'addr-' + a.id" class="grow">
           {{ addressLine(a) }}
           <span v-if="a.reference" class="muted"> · {{ a.reference }}</span>
-          <span v-if="a.quality !== 'confirmed_manual'" class="warn"> · localização não confirmada</span>
+          <span v-if="a.quality === 'approximate'" class="warn"> · localização aproximada</span>
+          <span v-else-if="a.quality === 'unverified'" class="warn"> · sem localização</span>
         </label>
       </div>
       <button v-if="!newAddress.open" class="btn" type="button" @click="newAddress.open = true">Novo endereço</button>
       <div v-else class="grid2">
+        <div class="span2"><AddressSearch @pick="onPick" /></div>
+        <p v-if="newAddress.source !== 'manual'" class="span2 picked">
+          Escolhido: {{ picked?.label }} · {{ precisionLabel(newAddress.lat == null ? 'unknown' : (picked?.precision ?? 'unknown')) }}
+          <button type="button" class="btn-link" @click="clearPick">usar preenchimento manual</button>
+        </p>
         <div class="field"><label for="na-street">Rua</label><input id="na-street" v-model="newAddress.street" /></div>
         <div class="field"><label for="na-number">Número</label><input id="na-number" v-model="newAddress.number" /></div>
         <div class="field"><label for="na-comp">Complemento</label><input id="na-comp" v-model="newAddress.complement" /></div>
         <div class="field"><label for="na-district">Bairro</label><input id="na-district" v-model="newAddress.district" /></div>
         <div class="field"><label for="na-city">Cidade</label><input id="na-city" v-model="newAddress.city" /></div>
         <div class="field"><label for="na-state">UF</label><input id="na-state" v-model="newAddress.state" maxlength="2" /></div>
+        <div class="field"><label for="na-cep">CEP</label><input id="na-cep" v-model="newAddress.postal_code" inputmode="numeric" maxlength="9" /></div>
         <div class="field span2"><label for="na-ref">Referência</label><input id="na-ref" v-model="newAddress.reference" placeholder="Ex.: portão azul, ao lado da padaria" /></div>
-        <p class="muted span2">Sem mapa nesta versão: o endereço fica com localização não confirmada.</p>
+        <p class="muted span2">Sem mapa nesta versão: a localização fica aproximada (vinda da busca) ou não confirmada.</p>
         <button class="btn" type="button" :disabled="busy" @click="createAddress">Salvar endereço</button>
       </div>
       <p v-if="selectedAddress?.reference" class="muted">Referência: {{ selectedAddress.reference }}</p>

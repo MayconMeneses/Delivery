@@ -28,8 +28,28 @@ export interface AddressInput {
   lat?: number | null
   lng?: number | null
   location_confirmed?: boolean
+  /** Origem: manual (padrão) ou a sugestão escolhida explicitamente. */
+  source?: 'manual' | 'lai' | 'correction'
+  source_ref?: string
 }
-export interface Address extends AddressInput { id: string; customer_id: string; quality: string; version: number }
+export interface Address extends AddressInput { id: string; customer_id: string; quality: string; precision: string; version: number }
+
+export interface AddressSuggestion {
+  kind: 'street' | 'locality' | 'correction' | 'provider'
+  ref: string
+  label: string
+  street: string; district: string; city: string; state: string; postal_code: string
+  lat: number | null; lng: number | null
+  precision: 'point' | 'street' | 'locality' | 'unknown'
+  source: 'lai' | 'correction' | 'provider'
+  strength: 'strong' | 'weak'
+  matched_via: string
+}
+export interface AddressSearchResult {
+  suggestions: AddressSuggestion[]
+  number_hint: string
+  provider: { name?: string; status: 'not_configured' | 'not_needed' | 'used' | 'unavailable' }
+}
 
 export interface AddressSnapshot {
   street: string; number: string; complement: string; district: string; city: string; state: string
@@ -145,6 +165,7 @@ export const api = {
   searchCustomers: (q: string) => request<Customer[]>('GET', '/api/v1/customers?q=' + enc(q)),
   createCustomer: (c: { name: string; phone: string }, key: string) =>
     request<Customer>('POST', '/api/v1/customers', c, key),
+  searchAddress: (q: string) => request<AddressSearchResult>('GET', '/api/v1/lai/search?q=' + enc(q)),
   listAddresses: (customerId: string) => request<Address[]>('GET', `/api/v1/customers/${enc(customerId)}/addresses`),
   addAddress: (customerId: string, a: AddressInput, key: string) =>
     request<Address>('POST', `/api/v1/customers/${enc(customerId)}/addresses`, a, key),

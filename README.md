@@ -48,6 +48,9 @@ cd backend
 $env:DELIVERY_APP_DSN="postgres://delivery_app:dev_app_pw@localhost:5433/delivery?sslmode=disable"
 $env:DELIVERY_SEED_PASSWORD="<sua-senha-local>"
 go run ./cmd/seed
+# base de endereços FICTÍCIA ("Cidade Demonstração") para a busca de endereço
+$env:DELIVERY_MIGRATOR_DSN="postgres://delivery_migrator:dev_migrator_pw@localhost:5433/delivery?sslmode=disable"
+go run ./cmd/seed-lai
 # 3) API aceitando o painel local
 $env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
 go run ./cmd/api

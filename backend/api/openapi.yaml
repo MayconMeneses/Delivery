@@ -17,6 +17,7 @@ security:
 tags:
   - name: auth
   - name: customers
+  - name: addresses
   - name: orders
   - name: couriers
   - name: deliveries
@@ -197,6 +198,34 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Customer" } } }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/lai/search:
+    get:
+      tags: [addresses]
+      summary: Sugestões de endereço (correções do estabelecimento, base local e, se configurado, provedor)
+      description: >
+        Nenhuma sugestão é aplicada sozinha; a pessoa escolhe. "strong" = similaridade de palavras
+        maior ou igual a 0,8 após normalização (pg_trgm). O provedor só é consultado sem resultado forte.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 140 } }
+        - { name: city_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Sugestões e situação do provedor
+          content: { application/json: { schema: { $ref: "#/components/schemas/AddressSearchResult" } } }
+  /api/v1/lai/corrections:
+    post:
+      tags: [addresses]
+      summary: Registra correção privada do estabelecimento (texto -> ponto)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CorrectionInput" } } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Criada
+          content: { application/json: { schema: { $ref: "#/components/schemas/Correction" } } }
   /api/v1/customers/{id}/addresses:
     get:
       tags: [customers]
@@ -632,6 +661,68 @@ components:
         lat: { type: [number, "null"] }
         lng: { type: [number, "null"] }
         location_confirmed: { type: boolean, description: Um humano conferiu o marcador no mapa }
+        source:
+          type: string
+          enum: [manual, lai, correction, provider]
+          description: Origem do endereço. "provider" é recusado enquanto nenhum provedor estiver configurado (D-03).
+        source_ref: { type: string, description: 'Sugestão escolhida explicitamente: "street:<id>", "locality:<id>" ou "correction:<id>"' }
+    AddressSuggestion:
+      type: object
+      additionalProperties: false
+      required: [kind, ref, label, city, precision, source, strength]
+      properties:
+        kind: { type: string, enum: [street, locality, correction, provider] }
+        ref: { type: string }
+        label: { type: string }
+        street: { type: string }
+        district: { type: string }
+        city: { type: string }
+        state: { type: string }
+        postal_code: { type: string }
+        lat: { type: [number, "null"] }
+        lng: { type: [number, "null"] }
+        precision: { type: string, enum: [point, street, locality, unknown] }
+        source: { type: string, enum: [lai, correction, provider] }
+        strength: { type: string, enum: [strong, weak] }
+        matched_via: { type: string }
+    AddressSearchResult:
+      type: object
+      additionalProperties: false
+      required: [suggestions, provider]
+      properties:
+        suggestions: { type: array, items: { $ref: "#/components/schemas/AddressSuggestion" } }
+        number_hint: { type: string, description: Número da porta digitado no fim da busca }
+        provider:
+          type: object
+          additionalProperties: false
+          required: [status]
+          properties:
+            name: { type: string }
+            status: { type: string, enum: [not_configured, not_needed, used, unavailable] }
+    CorrectionInput:
+      type: object
+      additionalProperties: false
+      required: [text, lat, lng]
+      properties:
+        text: { type: string, minLength: 3, maxLength: 200 }
+        street_id: { type: string }
+        locality_id: { type: string }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+        note: { type: string, maxLength: 500 }
+    Correction:
+      type: object
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [private_correction, courier_suggestion] }
+        text: { type: string }
+        street_id: { type: [string, "null"] }
+        locality_id: { type: [string, "null"] }
+        lat: { type: number }
+        lng: { type: number }
+        note: { type: string }
+        created_at: { type: string, format: date-time }
     AddressInput:
       allOf: [{ $ref: "#/components/schemas/AddressFields" }]
       required: [street, city, state]
@@ -644,6 +735,10 @@ components:
             id: { type: string, format: uuid }
             customer_id: { type: string, format: uuid }
             quality: { type: string, enum: [confirmed_manual, approximate, unverified] }
+            precision:
+              type: string
+              enum: [point, street, locality, unknown]
+              description: Precisão do ponto, calculada no servidor a partir da origem
             version: { type: integer }
     OrderInput:
       type: object

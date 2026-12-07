@@ -28,6 +28,7 @@ import (
 	"github.com/delivery/backend/internal/access"
 	"github.com/delivery/backend/internal/auth"
 	"github.com/delivery/backend/internal/idempotency"
+	"github.com/delivery/backend/internal/lai"
 	"github.com/delivery/backend/internal/platform/apperr"
 	"github.com/delivery/backend/internal/platform/ids"
 )
@@ -43,6 +44,8 @@ type Config struct {
 	Health         func(context.Context) error
 	OpenAPI        []byte
 	Logger         *slog.Logger
+	// Geocoder é o provedor externo de endereços; nil = nenhum configurado (decisão D-03).
+	Geocoder lai.Provider
 }
 
 type server struct{ cfg Config }

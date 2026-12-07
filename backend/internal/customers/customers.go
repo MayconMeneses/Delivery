@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/delivery/backend/internal/audit"
+	"github.com/delivery/backend/internal/lai"
 	"github.com/delivery/backend/internal/platform/apperr"
 )
 
@@ -84,14 +85,19 @@ type AddressInput struct {
 	Lng        *float64 `json:"lng"`
 	// LocationConfirmed indica que um humano conferiu o marcador no mapa.
 	LocationConfirmed bool `json:"location_confirmed"`
+	// Source diz de onde veio o endereço: manual (padrão), lai ou correction.
+	// SourceRef é a sugestão escolhida explicitamente ("street:<id>", ...).
+	Source    string `json:"source"`
+	SourceRef string `json:"source_ref"`
 }
 
 type Address struct {
 	ID         string `json:"id"`
 	CustomerID string `json:"customer_id"`
 	AddressInput
-	Quality string `json:"quality"`
-	Version int32  `json:"version"`
+	Quality   string `json:"quality"`
+	Precision string `json:"precision"`
+	Version   int32  `json:"version"`
 }
 
 func (in *AddressInput) normalize() (quality string, err error) {
@@ -118,15 +124,45 @@ func (in *AddressInput) normalize() (quality string, err error) {
 	return "approximate", nil
 }
 
+// provenance confere a origem declarada e calcula a precisão no servidor (o cliente não a escolhe).
+func (in *AddressInput) provenance(ctx context.Context, tx pgx.Tx) (precision string, err error) {
+	in.Source, in.SourceRef = strings.TrimSpace(in.Source), strings.TrimSpace(in.SourceRef)
+	if in.Source == "" {
+		in.Source = "manual"
+	}
+	switch in.Source {
+	case "manual":
+		if in.SourceRef != "" {
+			return "", apperr.New(apperr.ErrInvalid, "endereço manual não leva referência de sugestão")
+		}
+		precision = "unknown"
+	case "lai", "correction":
+		if precision, err = lai.ResolveRef(ctx, tx, in.Source, in.SourceRef); err != nil {
+			return "", err
+		}
+	case "provider":
+		return "", apperr.New(apperr.ErrInvalid, "nenhum provedor de mapas configurado ainda (decisão D-03)")
+	default:
+		return "", apperr.New(apperr.ErrInvalid, "origem do endereço inválida")
+	}
+	switch {
+	case in.Lat == nil:
+		precision = "unknown"
+	case in.LocationConfirmed:
+		precision = "point" // uma pessoa conferiu o marcador
+	}
+	return precision, nil
+}
+
 const addressCols = `id, customer_id, label, street, number, complement, district, city, state, postal_code, reference,
 	CASE WHEN location IS NULL THEN NULL ELSE public.ST_Y(location::public.geometry) END,
 	CASE WHEN location IS NULL THEN NULL ELSE public.ST_X(location::public.geometry) END,
-	quality, version`
+	quality, source, source_ref, precision, version`
 
 func scanAddress(row pgx.Row) (Address, error) {
 	var a Address
 	err := row.Scan(&a.ID, &a.CustomerID, &a.Label, &a.Street, &a.Number, &a.Complement, &a.District, &a.City,
-		&a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Quality, &a.Version)
+		&a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Quality, &a.Source, &a.SourceRef, &a.Precision, &a.Version)
 	a.LocationConfirmed = a.Quality == "confirmed_manual"
 	return a, apperr.FromDB(err)
 }
@@ -137,16 +173,21 @@ func AddAddress(ctx context.Context, tx pgx.Tx, actor, customerID string, in Add
 	if err != nil {
 		return Address{}, err
 	}
+	precision, err := in.provenance(ctx, tx)
+	if err != nil {
+		return Address{}, err
+	}
 	a, err := scanAddress(tx.QueryRow(ctx, `
 		INSERT INTO app.customer_addresses
-		  (customer_id, label, street, number, complement, district, city, state, postal_code, reference, location, quality)
+		  (customer_id, label, street, number, complement, district, city, state, postal_code, reference, location, quality,
+		   source, source_ref, precision, located_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
 		  CASE WHEN $11::float8 IS NULL THEN NULL
 		       ELSE public.ST_SetSRID(public.ST_MakePoint($12::float8, $11::float8), 4326)::public.geography END,
-		  $13)
+		  $13, $14, $15, $16, CASE WHEN $11::float8 IS NULL THEN NULL ELSE now() END)
 		RETURNING `+addressCols,
 		customerID, in.Label, in.Street, in.Number, in.Complement, in.District, in.City, in.State, in.PostalCode,
-		in.Reference, in.Lat, in.Lng, quality))
+		in.Reference, in.Lat, in.Lng, quality, in.Source, in.SourceRef, precision))
 	if err != nil {
 		return Address{}, err
 	}
@@ -156,6 +197,10 @@ func AddAddress(ctx context.Context, tx pgx.Tx, actor, customerID string, in Add
 // UpdateAddress altera o cadastro. Pedidos já criados guardam snapshot e não mudam (invariante 8).
 func UpdateAddress(ctx context.Context, tx pgx.Tx, actor, addressID string, expectedVersion int32, in AddressInput) (Address, error) {
 	quality, err := in.normalize()
+	if err != nil {
+		return Address{}, err
+	}
+	precision, err := in.provenance(ctx, tx)
 	if err != nil {
 		return Address{}, err
 	}
@@ -171,11 +216,13 @@ func UpdateAddress(ctx context.Context, tx pgx.Tx, actor, addressID string, expe
 		  label=$2, street=$3, number=$4, complement=$5, district=$6, city=$7, state=$8, postal_code=$9, reference=$10,
 		  location = CASE WHEN $11::float8 IS NULL THEN NULL
 		       ELSE public.ST_SetSRID(public.ST_MakePoint($12::float8, $11::float8), 4326)::public.geography END,
-		  quality=$13, version = version + 1, updated_at = now()
+		  quality=$13, source=$14, source_ref=$15, precision=$16,
+		  located_at = CASE WHEN $11::float8 IS NULL THEN NULL ELSE now() END,
+		  version = version + 1, updated_at = now()
 		WHERE id = $1
 		RETURNING `+addressCols,
 		addressID, in.Label, in.Street, in.Number, in.Complement, in.District, in.City, in.State, in.PostalCode,
-		in.Reference, in.Lat, in.Lng, quality))
+		in.Reference, in.Lat, in.Lng, quality, in.Source, in.SourceRef, precision))
 	if err != nil {
 		return Address{}, err
 	}

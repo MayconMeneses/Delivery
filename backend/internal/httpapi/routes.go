@@ -13,6 +13,7 @@ import (
 	"github.com/delivery/backend/internal/courierview"
 	"github.com/delivery/backend/internal/customers"
 	"github.com/delivery/backend/internal/deliveries"
+	"github.com/delivery/backend/internal/lai"
 	"github.com/delivery/backend/internal/orders"
 	"github.com/delivery/backend/internal/platform/apperr"
 )
@@ -191,6 +192,37 @@ func (s *server) customerRoutes(mux *http.ServeMux) {
 		s.command(w, r, one(access.CustomersWrite), "address.archive", in, http.StatusOK,
 			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
 				return customers.ArchiveAddress(ctx, tx, p.UserID, r.PathValue("id"), in.ExpectedVersion)
+			})
+	})
+	s.handle(mux, "GET", "/api/v1/lai/search", func(w http.ResponseWriter, r *http.Request) {
+		q, err := lai.ParseQuery(r.URL.Query().Get("q"), r.URL.Query().Get("city_id"))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		var internal []lai.Suggestion
+		err = s.cfg.Auth.InSessionAny(r.Context(), s.token(r), one(access.CustomersRead),
+			func(ctx context.Context, tx pgx.Tx, _ auth.Principal) error {
+				var e error
+				internal, e = lai.Search(ctx, tx, q)
+				return e
+			})
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		// Provedor externo só depois de fechar a transação: nada de segurar conexão esperando rede.
+		writeJSON(w, http.StatusOK, lai.Complete(r.Context(), s.cfg.Geocoder, q, internal))
+	})
+	s.handle(mux, "POST", "/api/v1/lai/corrections", func(w http.ResponseWriter, r *http.Request) {
+		var in lai.CorrectionInput
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.CustomersWrite), "lai.correction", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return lai.AddCorrection(ctx, tx, p.UserID, in)
 			})
 	})
 	s.handle(mux, "GET", "/api/v1/customers/{id}/addresses", func(w http.ResponseWriter, r *http.Request) {

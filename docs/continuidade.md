@@ -1,10 +1,11 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06** (relatório de aceite abaixo). Próximo: M2.
-- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git iniciado em `main`, **sem commits** (o dono ainda não pediu).
-- **Bloqueio:** nenhum.
-- **Autorizações:** desenvolver conforme a diretriz. Commits somente quando o dono pedir.
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** parte 1 feita (base local de endereços, busca, correções privadas, proveniência). Mapa e provedor dependem de D-02/D-03.
+- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/mayconprogramacao1-cmd/Delivery` (público). Commits locais: M1 e M2 parte 1.
+- **Bloqueio:** envio (`git push`) recusado com 403: o Git deste computador está autenticado como outra conta do GitHub (`MayconMeneses`). Precisa do dono: entrar no Git com a conta dona do repositório ou dar acesso de escrita à outra conta.
+- **Autorizações:** desenvolver conforme a diretriz. Commits e envio ao repositório acima autorizados pelo dono em 2026-12-07.
+- **Decisões pendentes do dono:** D-02 (região inicial) e D-03 (provedor de mapas/geocodificação). Ver seção do M2.
 
 ## Feito em 2026-12-06 (M1, parte 1)
 
@@ -82,6 +83,27 @@ Não executado: `govulncheck` e fuzzing.
 
 NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; repetição final do `govulncheck` nesta rodada; teste de carga; fila offline real e tempo real (escopo do M2).
 
+## Feito em 2026-12-07 (M2, parte 1: LAI sem provedor externo)
+- **Migração `00003_lai.sql` (só acrescenta):** extensões `unaccent` e `pg_trgm` (confiáveis; o migrator, dono do banco, cria). Função `app.lai_norm` (minúsculas, sem acento, sem pontuação, abreviações expandidas: R., Av., Tv., Al., Est., Pç., Rod., Vl., Jd., Pq., Sta., Sto., Dr.). Texto original e normalizado em colunas separadas, com índices trigram.
+- **Base global** (`lai_localities`, `lai_streets`, `lai_aliases`): sem `tenant_id` e sem dado pessoal; proveniência e licença obrigatórias em cada linha. RLS forçado só com política de leitura; a carga exige o papel `delivery_migrator` E a marca de transação `app.lai_loader = 'on'`. A aplicação não escreve ali (teste: INSERT, UPDATE e DELETE negados).
+- **Correções privadas** (`lai_corrections`): por tenant, RLS forçado, presas a uma rua ou localidade conhecida. Nunca vão para a base global por esse caminho. Teste: correção do tenant A invisível para B, e B não consegue usá-la como origem de endereço.
+- **Busca** (`GET /api/v1/lai/search`): correções do estabelecimento, depois ruas e localidades (com apelidos); tolera acento, abreviação e erro de digitação; separa o número digitado no fim (`number_hint`). Força categórica: "forte" = `word_similarity` ≥ 0,8 depois da normalização (critério documentado; sem percentual exposto).
+- **Provedor externo:** interface própria `lai.Provider`, chamada FORA da transação, com prazo de 3 s e só sem resultado forte; falha vira `provider.status = unavailable` sem derrubar a busca. **Nenhum adaptador real** (custo e licença = D-03). Endereço com origem `provider` é recusado até lá.
+- **Proveniência no endereço:** `source` (manual, lai, correction), `source_ref` (sugestão escolhida), `precision` calculada no servidor (point, street, locality, unknown) e `located_at`. Precisão "street" = algum ponto da rua, nunca a porta. Rua sem ponto não ganha coordenada inventada.
+- **Tela:** busca de endereço no novo pedido, com sugestões em lista, escolha explícita (nada é escolhido sozinho), preenchimento de rua, bairro, cidade, UF, CEP e número digitado; ao editar rua, bairro, cidade ou UF depois da escolha, a origem volta a ser manual e o ponto é descartado. Campo CEP adicionado.
+- **Defeito do M1 corrigido:** salvar endereço novo pela tela enviava o campo interno `open`; a API recusa campos desconhecidos, então essa ação falhava (o teste de navegador do M1 usou endereço existente). Agora o envio contém só os campos do contrato.
+- `cmd/seed-lai`: base FICTÍCIA ("Cidade Demonstração") para desenvolvimento.
+- **Verificações:** `gofmt`/`go vet` limpos; `go test -race ./...` ok; cenários 3 vezes = 72/72 PASS (24 testes × 3); contrato OpenAPI valida todas as respostas, inclusive as novas; frontend `vue-tsc` limpo, Vitest 34/34, build ok. Navegador (localhost, dados fictícios): "av dr antonio ficticio 250" → sugestão escolhida → endereço salvo (201) com origem `lai`, precisão `street`, qualidade aproximada e coordenadas na ordem certa (conferido no banco); "rua das flroes" → Rua das Flores; texto sem relação → pede preenchimento manual; 375 px sem rolagem horizontal.
+- **Ocorrência sem causa confirmada:** durante a reaplicação da migração no banco de teste, um processo do PostgreSQL saiu com código 2 e o servidor se recuperou sozinho. Não se repetiu em nenhuma das rodadas seguintes. Fica em observação.
+- **Não executado / bloqueado:** mapa com marcador arrastável (BLOQUEADO por D-03: até os tiles públicos do OSM têm política de uso); provedor real; Lighthouse nas telas novas; métricas de acerto por região (precisam de uso real, §13).
+
+### Decisões pedidas ao dono
+- **D-02, região inicial:** cidade/estado do primeiro estabelecimento. Define que base local carregar e qual provedor tem melhor qualidade ali.
+- **D-03, provedor de mapas e geocodificação:** depende da D-02. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
+  1. Google Maps Platform (Geocoding/Places): boa cobertura no Brasil; cobrança por uso; termos restringem cache e exibição em mapa de outro fornecedor.
+  2. Fornecedor com dados OpenStreetMap (Nominatim/Photon operado por terceiros, ou instância própria): licença ODbL (atribuição e compartilhamento pela mesma licença em bases derivadas); qualidade varia muito por cidade. A instância pública do Nominatim não pode ser usada para autocomplete (§14).
+  3. Só base local + marcador manual no início: custo zero de provedor, mais trabalho de curadoria; exige ao menos os tiles do mapa (também é decisão de fornecedor).
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -98,6 +120,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Aceite do M1 pelo dono (e commit, se ele pedir).
-2. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
-3. M2: tempo real (WebSocket), mapa (decisão D-03), fila offline do entregador (PWA).
+1. Dono: liberar o envio ao GitHub (conta) e decidir D-02 e D-03.
+2. M2, parte 2 (depois de D-02/D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
+3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
+4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
