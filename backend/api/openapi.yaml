@@ -555,6 +555,75 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "200": { $ref: "#/components/responses/Delivery" }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/deliveries/{id}/location:
+    post:
+      tags: [deliveries]
+      summary: Entregador registra o ponto da porta do cliente (um por entrega, só com toque explícito)
+      description: >
+        Não é rastreamento. Vale com a entrega em rota ou até 30 minutos depois de entregue.
+        Entrega de outro entregador responde 404. Não bloqueia concluir a entrega.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lat, lng, accuracy_m]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+                accuracy_m: { type: number, exclusiveMinimum: 0, maximum: 1000 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Ponto registrado, aguardando revisão
+          content: { application/json: { schema: { $ref: "#/components/schemas/AddressObservation" } } }
+  /api/v1/address-observations:
+    get:
+      tags: [addresses]
+      summary: Pontos registrados por entregadores aguardando revisão
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Até 50 pontos pendentes, mais antigos primeiro
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PendingObservation" } }
+  /api/v1/address-observations/{id}/review:
+    post:
+      tags: [addresses]
+      summary: Aceita (vira a localização do endereço) ou recusa um ponto
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision, expected_version]
+              properties:
+                decision: { type: string, enum: [accept, reject] }
+                note: { type: string, maxLength: 500 }
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Revisado
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [observation, address]
+                properties:
+                  observation: { $ref: "#/components/schemas/AddressObservation" }
+                  address:
+                    oneOf:
+                      - { type: "null" }
+                      - { $ref: "#/components/schemas/Address" }
 
 components:
   securitySchemes:
@@ -666,6 +735,35 @@ components:
           enum: [manual, lai, correction, provider]
           description: Origem do endereço. "provider" é recusado enquanto nenhum provedor estiver configurado (D-03).
         source_ref: { type: string, description: 'Sugestão escolhida explicitamente: "street:<id>", "locality:<id>" ou "correction:<id>"' }
+    AddressObservation:
+      type: object
+      required: [id, address_id, delivery_id, lat, lng, accuracy_m, observed_at, status, version]
+      properties:
+        id: { type: string, format: uuid }
+        address_id: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        lat: { type: number }
+        lng: { type: number }
+        accuracy_m: { type: number }
+        observed_at: { type: string, format: date-time }
+        status: { type: string, enum: [pending, accepted, rejected] }
+        reviewed_at: { type: [string, "null"], format: date-time }
+        review_note: { type: string }
+        version: { type: integer }
+    PendingObservation:
+      allOf:
+        - { $ref: "#/components/schemas/AddressObservation" }
+        - type: object
+          properties:
+            customer_name: { type: string }
+            street: { type: string }
+            number: { type: string }
+            district: { type: string }
+            city: { type: string }
+            reference: { type: string }
+            current_lat: { type: [number, "null"] }
+            current_lng: { type: [number, "null"] }
+            distance_m: { type: [number, "null"], description: Distância até o ponto atual do endereço }
     AddressSuggestion:
       type: object
       additionalProperties: false
@@ -739,6 +837,7 @@ components:
               type: string
               enum: [point, street, locality, unknown]
               description: Precisão do ponto, calculada no servidor a partir da origem
+            location_accuracy_m: { type: [number, "null"], description: Precisão do GPS quando o ponto veio de observação aceita }
             version: { type: integer }
     OrderInput:
       type: object

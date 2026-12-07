@@ -97,7 +97,9 @@ type Address struct {
 	AddressInput
 	Quality   string `json:"quality"`
 	Precision string `json:"precision"`
-	Version   int32  `json:"version"`
+	// LocationAccuracyM é a precisão do GPS (metros) quando o ponto veio de uma observação aceita.
+	LocationAccuracyM *float32 `json:"location_accuracy_m"`
+	Version           int32    `json:"version"`
 }
 
 func (in *AddressInput) normalize() (quality string, err error) {
@@ -157,12 +159,12 @@ func (in *AddressInput) provenance(ctx context.Context, tx pgx.Tx) (precision st
 const addressCols = `id, customer_id, label, street, number, complement, district, city, state, postal_code, reference,
 	CASE WHEN location IS NULL THEN NULL ELSE public.ST_Y(location::public.geometry) END,
 	CASE WHEN location IS NULL THEN NULL ELSE public.ST_X(location::public.geometry) END,
-	quality, source, source_ref, precision, version`
+	quality, source, source_ref, precision, location_accuracy_m, version`
 
 func scanAddress(row pgx.Row) (Address, error) {
 	var a Address
 	err := row.Scan(&a.ID, &a.CustomerID, &a.Label, &a.Street, &a.Number, &a.Complement, &a.District, &a.City,
-		&a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Quality, &a.Source, &a.SourceRef, &a.Precision, &a.Version)
+		&a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Quality, &a.Source, &a.SourceRef, &a.Precision, &a.LocationAccuracyM, &a.Version)
 	a.LocationConfirmed = a.Quality == "confirmed_manual"
 	return a, apperr.FromDB(err)
 }
@@ -218,6 +220,11 @@ func UpdateAddress(ctx context.Context, tx pgx.Tx, actor, addressID string, expe
 		       ELSE public.ST_SetSRID(public.ST_MakePoint($12::float8, $11::float8), 4326)::public.geography END,
 		  quality=$13, source=$14, source_ref=$15, precision=$16,
 		  located_at = CASE WHEN $11::float8 IS NULL THEN NULL ELSE now() END,
+		  -- a precisão do GPS só continua valendo se o ponto não mudou
+		  location_accuracy_m = CASE WHEN location IS NOT NULL AND $11::float8 IS NOT NULL
+		         AND public.ST_Y(location::public.geometry) = $11::float8
+		         AND public.ST_X(location::public.geometry) = $12::float8
+		       THEN location_accuracy_m ELSE NULL END,
 		  version = version + 1, updated_at = now()
 		WHERE id = $1
 		RETURNING `+addressCols,
@@ -295,4 +302,26 @@ func ArchiveAddress(ctx context.Context, tx pgx.Tx, actor, addressID string, exp
 		return Address{}, err
 	}
 	return a, audit.Record(ctx, tx, actor, "address.archived", "customer_address", addressID, nil, map[string]any{"version": a.Version})
+}
+
+// SetObservedLocation aplica ao endereço um ponto observado e aceito por uma pessoa.
+// Fica com precisão "point" e qualidade "approximate" (GPS sem conferência em mapa);
+// "confirmed_manual" só com revisão no mapa (depende da D-03). Pedidos antigos não mudam.
+func SetObservedLocation(ctx context.Context, tx pgx.Tx, actor, addressID string, lat, lng float64, accuracyM float32) (Address, error) {
+	before, err := scanAddress(tx.QueryRow(ctx, `SELECT `+addressCols+` FROM app.customer_addresses
+		 WHERE id = $1 AND archived_at IS NULL FOR UPDATE`, addressID))
+	if err != nil {
+		return Address{}, err
+	}
+	a, err := scanAddress(tx.QueryRow(ctx, `
+		UPDATE app.customer_addresses SET
+		  location = public.ST_SetSRID(public.ST_MakePoint($3::float8, $2::float8), 4326)::public.geography,
+		  quality = 'approximate', precision = 'point', location_accuracy_m = $4, located_at = now(),
+		  version = version + 1, updated_at = now()
+		WHERE id = $1
+		RETURNING `+addressCols, addressID, lat, lng, accuracyM))
+	if err != nil {
+		return Address{}, err
+	}
+	return a, audit.Record(ctx, tx, actor, "address.location_observed", "customer_address", a.ID, before, a)
 }

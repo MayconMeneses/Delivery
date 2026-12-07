@@ -1,10 +1,10 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** parte 1 feita (base local de endereços, busca, correções privadas, proveniência). Mapa e provedor dependem de D-02/D-03.
-- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/mayconprogramacao1-cmd/Delivery` (público). Commits locais: M1 e M2 parte 1.
-- **Bloqueio:** envio (`git push`) recusado com 403: o Git deste computador está autenticado como outra conta do GitHub (`MayconMeneses`). Precisa do dono: entrar no Git com a conta dona do repositório ou dar acesso de escrita à outra conta.
-- **Autorizações:** desenvolver conforme a diretriz. Commits e envio ao repositório acima autorizados pelo dono em 2026-12-07.
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b e 2a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana). Mapa e provedor dependem de D-03.
+- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/mayconprogramacao1-cmd/Delivery` (público). Commits locais: M1, M2 parte 1, 1b e 2a (nada enviado ainda).
+- **Bloqueio:** envio (`git push`) recusado com 403: o Git deste computador está autenticado como outra conta do GitHub (`MayconMeneses`). Dono escolheu convidar `MayconMeneses` como colaborador; o convite exige a confirmação de acesso do GitHub (feita pelo dono) e depois o aceite pela conta convidada.
+- **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
 - **Decisões:** D-02 resolvida: região inicial **Croatá-CE**. Pendente: D-03 (provedor de mapas/geocodificação). Ver seção do M2.
 
 ## Feito em 2026-12-06 (M1, parte 1)
@@ -98,12 +98,23 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Não executado / bloqueado:** mapa com marcador arrastável (BLOQUEADO por D-03: até os tiles públicos do OSM têm política de uso); provedor real; Lighthouse nas telas novas; métricas de acerto por região (precisam de uso real, §13).
 
 ## Feito em 2026-12-07 (M2, parte 1b: base oficial de Croatá-CE)
-- **D-02 decidida pelo dono:** Croatá, Ceará.
+- **D-02 decidida pelo dono:** Croatá, Ceará, na Serra da Ibiapaba.
 - Município e 8 distritos oficiais da API de Localidades do IBGE (Croatá, Barra do Sotero, Betânia, Lagoa da Cruz, Repartição, Santa Tereza, Vista Alegre, São Roque) versionados em `backend/internal/lai/data/ibge-2304236-croata-ce.json` com fonte, licença ("dados públicos de livre utilização, citada a fonte") e data. **Sem coordenadas:** a API não traz pontos e nenhum foi inventado; endereço escolhido por distrito fica "sem localização" até haver marcador.
 - `cmd/load-lai` carrega os dados oficiais (idempotente, papel migrator). Carregado no banco de desenvolvimento.
 - **Busca melhorada:** a similaridade agora vale nos dois sentidos, então texto com palavras a mais ("betânia croatá", "sitio em betania", "rua 2, barra do sotero") encontra o distrito. Esse sentido não usa índice; aceitável para a base de um município, revisar quando crescer.
 - Verificações: `go test -race ./...` ok; cenários 3 vezes = 75/75 PASS (25 testes × 3); navegador (localhost) confirmou as buscas acima e que texto sem relação não sugere nada.
 - **Ainda não há ruas reais de Croatá.** Fontes possíveis: Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE, IBGE, dados abertos) ou OpenStreetMap (licença ODbL, parte da D-03). Baixar e importar arquivo grande exige a sua autorização.
+
+## Feito em 2026-12-07 (M2, parte 2a: ponto da porta salvo pelo entregador)
+- Migration `00004_address_observations.sql`: `app.address_observations` (um ponto por entrega, `UNIQUE (tenant_id, delivery_id)`, precisão entre 0 e 1000 m, status pendente/aceito/recusado, RLS forçada) e `customer_addresses.location_accuracy_m`.
+- Módulo `observations`: o entregador salva o ponto só com toque explícito, só na entrega atribuída a ele, em rota ou até 30 min depois de entregue. Segundo ponto da mesma entrega = 409.
+- Revisão humana: nova permissão `addresses.review_location` (dono, gerente, despachante). Aceitar troca a localização do endereço para precisão `point`, qualidade aproximada, com a precisão do GPS registrada; pedidos antigos não mudam (snapshot). Recusar só fecha a observação. Tudo auditado.
+- API: `POST /api/v1/deliveries/{id}/location`, `GET /api/v1/address-observations`, `POST /api/v1/address-observations/{id}/review`, no contrato OpenAPI.
+- Telas: botão "Salvar localização da porta" no cartão do entregador (em rota), com mensagens para permissão negada, tempo esgotado e precisão ruim; painel "Localizações para revisar" com Aceitar/Recusar e link para conferir o ponto.
+- **LGPD:** não é rastreamento. Um ponto por entrega, só com toque do entregador, finalidade escrita na tela (melhorar o endereço do cliente). Retenção prevista: 180 dias para pontos pendentes/recusados; **o job de limpeza ainda não existe**.
+- Em produção a geolocalização do navegador exige HTTPS.
+- Verificações: gofmt e vet limpos; `go test -race ./...` 64 PASS; cenários 3 vezes = 111 PASS; frontend 40 testes PASS e build ok. Navegador (localhost, GPS simulado): negação mostra a mensagem e mantém "Entreguei"; sucesso salva (precisão 12 m), botão some; dono vê o ponto a 15 m do atual, aceita; banco confirma `accepted|point|approximate|12.4` e as três entradas de auditoria.
+- NOT_RUN: GPS real em celular; leitor de tela.
 
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
@@ -129,6 +140,6 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 
 ## Próximo passo executável
 1. Dono: liberar o envio ao GitHub (conta), decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
-2. M2, parte 2 (depois de D-02/D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
+2. M2, parte 2b (depois de D-03): job de retenção das observações, mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
