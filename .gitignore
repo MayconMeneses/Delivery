@@ -26,5 +26,5 @@ Thumbs.db
 # credenciais locais de demonstração
 *.local.env
 
-# configuração local do Claude Code
-.claude/settings.local.json
+# configuração local de ferramentas do editor
+/.claude/
