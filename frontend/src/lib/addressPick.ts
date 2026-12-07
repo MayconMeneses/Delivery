@@ -5,6 +5,8 @@ export interface AddressForm {
   street: string; number: string; complement: string; district: string
   city: string; state: string; postal_code: string; reference: string
   lat: number | null; lng: number | null
+  /** true só quando a pessoa marcou a porta no mapa e confirmou. */
+  location_confirmed: boolean
   source: 'manual' | 'lai' | 'correction'
   source_ref: string
 }
@@ -12,7 +14,7 @@ export interface AddressForm {
 export function emptyAddressForm(): AddressForm {
   return {
     street: '', number: '', complement: '', district: '', city: '', state: '', postal_code: '', reference: '',
-    lat: null, lng: null, source: 'manual', source_ref: '',
+    lat: null, lng: null, location_confirmed: false, source: 'manual', source_ref: '',
   }
 }
 
@@ -37,6 +39,7 @@ export function applySuggestion(form: AddressForm, s: AddressSuggestion, numberH
     number: form.number || numberHint,
     lat: s.lat,
     lng: s.lng,
+    location_confirmed: false,
     source: s.source as 'lai' | 'correction',
     source_ref: s.ref,
   }
@@ -53,11 +56,23 @@ export function keepProvenance(form: AddressForm, picked: AddressSuggestion | nu
   if (streetOk && same(form.district, picked.district) && same(form.city, picked.city) && same(form.state, picked.state)) {
     return form
   }
-  return { ...form, lat: null, lng: null, source: 'manual', source_ref: '' }
+  return { ...form, lat: null, lng: null, location_confirmed: false, source: 'manual', source_ref: '' }
+}
+
+/** A pessoa marcou a porta no mapa: o ponto passa a valer como porta (precisão point no servidor). */
+export function confirmMarker(form: AddressForm, lat: number, lng: number): AddressForm {
+  return { ...form, lat, lng, location_confirmed: true }
+}
+
+/** Precisão que o servidor vai calcular, para mostrar antes de salvar. */
+export function formPrecision(form: AddressForm, picked: AddressSuggestion | null): string {
+  if (form.lat == null) return 'unknown'
+  if (form.location_confirmed) return 'point'
+  return picked?.precision ?? 'unknown'
 }
 
 const precisionText: Record<string, string> = {
-  point: 'ponto marcado pelo estabelecimento',
+  point: 'ponto da porta, conferido pela loja',
   street: 'algum ponto da rua (não a porta)',
   locality: 'região aproximada do bairro/localidade',
   unknown: 'sem localização',

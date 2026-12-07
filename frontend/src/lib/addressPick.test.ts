@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AddressSuggestion } from './api'
-import { applySuggestion, canPick, emptyAddressForm, keepProvenance, precisionLabel } from './addressPick'
+import { applySuggestion, canPick, confirmMarker, emptyAddressForm, formPrecision, keepProvenance, precisionLabel } from './addressPick'
 
 const street: AddressSuggestion = {
   kind: 'street', ref: 'street:1', label: 'Rua das Flores, Jardim, Cidade, SP',
@@ -46,4 +46,34 @@ describe('keepProvenance', () => {
 it('precisionLabel explica a precisão sem prometer a porta', () => {
   expect(precisionLabel('street')).toContain('não a porta')
   expect(precisionLabel('xyz')).toBe('sem localização')
+})
+
+describe('marcador manual da porta', () => {
+  const sug = { kind: 'street', ref: 'r1', label: 'Rua A', street: 'Rua A', district: 'Centro', city: 'Croatá', state: 'CE',
+    postal_code: '', lat: -4.4, lng: -40.9, precision: 'street', source: 'lai', strength: 'strong', matched_via: 'name' } as const
+
+  it('confirmar o marcador vira porta, mantendo a origem da busca', () => {
+    const f = confirmMarker(applySuggestion(emptyAddressForm(), sug, ''), -4.40011, -40.90022)
+    expect(f).toMatchObject({ lat: -4.40011, lng: -40.90022, location_confirmed: true, source: 'lai', source_ref: 'r1' })
+    expect(formPrecision(f, sug)).toBe('point')
+  })
+
+  it('sem marcador, a precisão é a da sugestão; sem ponto, desconhecida', () => {
+    const f = applySuggestion(emptyAddressForm(), sug, '')
+    expect(f.location_confirmed).toBe(false)
+    expect(formPrecision(f, sug)).toBe('street')
+    expect(formPrecision(emptyAddressForm(), null)).toBe('unknown')
+  })
+
+  it('mudar a rua depois de escolher descarta também a porta marcada', () => {
+    const f = confirmMarker(applySuggestion(emptyAddressForm(), sug, ''), -4.4, -40.9)
+    const edited = keepProvenance({ ...f, street: 'Rua B' }, sug)
+    expect(edited).toMatchObject({ lat: null, lng: null, location_confirmed: false, source: 'manual' })
+  })
+
+  it('endereço digitado à mão pode receber a porta marcada', () => {
+    const f = confirmMarker({ ...emptyAddressForm(), street: 'Sítio Tal', city: 'Croatá', state: 'CE' }, -4.41, -40.91)
+    expect(keepProvenance(f, null)).toEqual(f)
+    expect(formPrecision(f, null)).toBe('point')
+  })
 })
