@@ -4,6 +4,7 @@ import { api, ApiError, type CourierTask } from '../lib/api'
 import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, shortId } from '../lib/format'
 import { deliveryStatus, label, paymentMethod } from '../lib/labels'
+import DoorPointButton from './DoorPointButton.vue'
 
 const props = defineProps<{ task: CourierTask }>()
 const emit = defineEmits<{ changed: [message?: string] }>()
@@ -82,6 +83,7 @@ function fail() {
     </template>
     <button v-else-if="d.status === 'picked_up'" class="btn btn-primary btn-big" :disabled="busy" @click="step('depart', 'Boa entrega!')">Saí para entrega</button>
     <template v-else-if="d.status === 'in_transit'">
+      <DoorPointButton :delivery-id="d.id" />
       <button class="btn btn-primary btn-big" :disabled="busy" @click="step('complete', 'Entrega concluída.')">Entreguei</button>
       <button v-if="!failing" class="btn btn-danger btn-big" :disabled="busy" @click="failing = true">Não consegui entregar</button>
       <div v-else class="stack">

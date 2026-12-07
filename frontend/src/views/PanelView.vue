@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import OrderCard from '../components/OrderCard.vue'
 import NewOrderForm from '../components/NewOrderForm.vue'
+import ObservationReview from '../components/ObservationReview.vue'
 import { api, type BoardItem, type Courier } from '../lib/api'
 import { timeHM } from '../lib/format'
 import { can } from '../lib/session'
@@ -91,6 +92,7 @@ onBeforeUnmount(() => clearInterval(timer))
       {{ error }} <button class="btn-link" type="button" @click="load">Tentar de novo</button>
     </p>
 
+    <ObservationReview v-if="can('addresses.review_location')" />
     <NewOrderForm v-if="showForm" @created="created" @close="showForm = false" />
 
     <p v-if="loading" class="muted">Carregando pedidos…</p>

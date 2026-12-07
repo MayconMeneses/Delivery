@@ -32,7 +32,19 @@ export interface AddressInput {
   source?: 'manual' | 'lai' | 'correction'
   source_ref?: string
 }
-export interface Address extends AddressInput { id: string; customer_id: string; quality: string; precision: string; version: number }
+export interface Address extends AddressInput {
+  id: string; customer_id: string; quality: string; precision: string; location_accuracy_m: number | null; version: number
+}
+
+export interface AddressObservation {
+  id: string; address_id: string; delivery_id: string
+  lat: number; lng: number; accuracy_m: number; observed_at: string
+  status: 'pending' | 'accepted' | 'rejected'; reviewed_at: string | null; review_note: string; version: number
+}
+export interface PendingObservation extends AddressObservation {
+  customer_name: string; street: string; number: string; district: string; city: string; reference: string
+  current_lat: number | null; current_lng: number | null; distance_m: number | null
+}
 
 export interface AddressSuggestion {
   kind: 'street' | 'locality' | 'correction' | 'provider'
@@ -165,6 +177,12 @@ export const api = {
   searchCustomers: (q: string) => request<Customer[]>('GET', '/api/v1/customers?q=' + enc(q)),
   createCustomer: (c: { name: string; phone: string }, key: string) =>
     request<Customer>('POST', '/api/v1/customers', c, key),
+  recordLocation: (deliveryId: string, p: { lat: number; lng: number; accuracy_m: number }, key: string) =>
+    request<AddressObservation>('POST', `/api/v1/deliveries/${enc(deliveryId)}/location`, p, key),
+  pendingObservations: () => request<PendingObservation[]>('GET', '/api/v1/address-observations'),
+  reviewObservation: (id: string, decision: 'accept' | 'reject', note: string, expected_version: number, key: string) =>
+    request<{ observation: AddressObservation; address: Address | null }>('POST',
+      `/api/v1/address-observations/${enc(id)}/review`, { decision, note, expected_version }, key),
   searchAddress: (q: string) => request<AddressSearchResult>('GET', '/api/v1/lai/search?q=' + enc(q)),
   listAddresses: (customerId: string) => request<Address[]>('GET', `/api/v1/customers/${enc(customerId)}/addresses`),
   addAddress: (customerId: string, a: AddressInput, key: string) =>

@@ -27,6 +27,8 @@ const (
 	SessionsRevokeAny    Action = "sessions.revoke_any"
 	SessionsSelf         Action = "sessions.self" // ver e encerrar as próprias sessões
 	TenantAdmin          Action = "tenant.admin"  // plano, assinatura, configurações do estabelecimento
+	// AddressesReviewLocation: aceitar ou recusar o ponto que o entregador registrou na porta.
+	AddressesReviewLocation Action = "addresses.review_location"
 )
 
 // AllActions lista todas as ações conhecidas (usada em testes e documentação).
@@ -34,7 +36,7 @@ var AllActions = []Action{
 	CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, OrdersAdvance, OrdersCancel,
 	DeliveriesRead, DeliveriesAssign, DeliveriesReassign, DeliveriesCourierOps,
 	CouriersRead, CouriersManage, CouriersOwnStatus, LocationRead, FinanceRead, AuditRead,
-	Export, UsersManage, SessionsRevokeAny, SessionsSelf, TenantAdmin,
+	Export, UsersManage, SessionsRevokeAny, SessionsSelf, TenantAdmin, AddressesReviewLocation,
 }
 
 func set(a ...Action) map[Action]bool {
@@ -53,10 +55,12 @@ var matrix = map[string]map[Action]bool{
 		CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, OrdersAdvance, OrdersCancel,
 		DeliveriesRead, DeliveriesAssign, DeliveriesReassign, CouriersRead, CouriersManage,
 		LocationRead, FinanceRead, AuditRead, Export, UsersManage, SessionsRevokeAny, SessionsSelf,
+		AddressesReviewLocation,
 	),
 	"dispatcher": set(
 		CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, OrdersAdvance, OrdersCancel,
 		DeliveriesRead, DeliveriesAssign, DeliveriesReassign, CouriersRead, LocationRead, SessionsSelf,
+		AddressesReviewLocation,
 	),
 	"attendant": set(
 		CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, DeliveriesRead, SessionsSelf,

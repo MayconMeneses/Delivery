@@ -14,6 +14,7 @@ import (
 	"github.com/delivery/backend/internal/customers"
 	"github.com/delivery/backend/internal/deliveries"
 	"github.com/delivery/backend/internal/lai"
+	"github.com/delivery/backend/internal/observations"
 	"github.com/delivery/backend/internal/orders"
 	"github.com/delivery/backend/internal/platform/apperr"
 )
@@ -192,6 +193,33 @@ func (s *server) customerRoutes(mux *http.ServeMux) {
 		s.command(w, r, one(access.CustomersWrite), "address.archive", in, http.StatusOK,
 			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
 				return customers.ArchiveAddress(ctx, tx, p.UserID, r.PathValue("id"), in.ExpectedVersion)
+			})
+	})
+	s.handle(mux, "POST", "/api/v1/deliveries/{id}/location", func(w http.ResponseWriter, r *http.Request) {
+		var in observations.Input
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.DeliveriesCourierOps), "delivery.location", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return observations.Record(ctx, tx, p.UserID, r.PathValue("id"), in)
+			})
+	})
+	s.handle(mux, "GET", "/api/v1/address-observations", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.AddressesReviewLocation), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return observations.ListPending(ctx, tx, 50)
+		})
+	})
+	s.handle(mux, "POST", "/api/v1/address-observations/{id}/review", func(w http.ResponseWriter, r *http.Request) {
+		var in observations.ReviewInput
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.AddressesReviewLocation), "address_observation.review", in, http.StatusOK,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return observations.Review(ctx, tx, p.UserID, r.PathValue("id"), in)
 			})
 	})
 	s.handle(mux, "GET", "/api/v1/lai/search", func(w http.ResponseWriter, r *http.Request) {
