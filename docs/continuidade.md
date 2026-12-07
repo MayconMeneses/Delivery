@@ -2,8 +2,8 @@
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
 - **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b e 2a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana). Mapa e provedor dependem de D-03.
-- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/mayconprogramacao1-cmd/Delivery` (público). Commits locais: M1, M2 parte 1, 1b e 2a (nada enviado ainda).
-- **Bloqueio:** envio (`git push`) recusado com 403: o Git deste computador está autenticado como outra conta do GitHub (`MayconMeneses`). Dono escolheu convidar `MayconMeneses` como colaborador; o convite exige a confirmação de acesso do GitHub (feita pelo dono) e depois o aceite pela conta convidada.
+- **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
+- **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
 - **Decisões:** D-02 resolvida: região inicial **Croatá-CE**. Pendente: D-03 (provedor de mapas/geocodificação). Ver seção do M2.
 
@@ -139,7 +139,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Dono: liberar o envio ao GitHub (conta), decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
+1. Dono: decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
 2. M2, parte 2b (depois de D-03): job de retenção das observações, mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
