@@ -1,7 +1,7 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a e 2b feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana e retenção de 180 dias). Mapa e provedor dependem de D-03.
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b e 2c feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana retenção de 180 dias e medição da qualidade). Mapa e provedor dependem de D-03.
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
 - **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
@@ -121,6 +121,18 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - `observations.PurgeExpired` e o comando `cmd/purge-observations` (papel migrator, conta por tenant, sem dados pessoais na saída). **Agendamento diário ainda não configurado:** depende de onde o sistema for hospedado (M7).
 - Verificações: teste `TestObservationRetentionPurge` cobre pendente 200 dias e recusado 181 dias (apagados), aceito 400 dias, pendente recente e pendente 179 dias (mantidos), app sem permissão, migrator sem a marca não apaga, segunda execução não apaga nada. `go test -race ./...` sem falhas; cenários 3 vezes PASS; banco de desenvolvimento migrado e comando rodado (total 0).
 
+## Feito em 2026-12-07 (M2, parte 2c: medição da qualidade dos endereços)
+- Migration `00006_observation_error.sql`: `address_observations.prev_distance_m`. Na revisão, antes de aceitar, guarda a distância entre a localização que o endereço tinha e o ponto da porta (aceitar sobrescreve a localização antiga). NULL = endereço sem localização antes. Pontos revisados antes desta migration ficam sem medida.
+- Pacote `addressmetrics` e `GET /api/v1/address-metrics?days=1..365` (padrão 30), permissão `addresses.review_location`. Só contagens e metros, sem nomes, telefones nem texto digitado:
+  - endereços novos por origem (escolhido na busca, digitado à mão, correção, fornecedor) e por precisão (porta, centro da rua, centro do bairro/distrito, sem localização);
+  - as mesmas contagens por cidade (até 20);
+  - pontos da porta aceitos/recusados/pendentes e **erro medido**: mediana e percentil 90 da distância, em metros. Não é percentual de confiança;
+  - correções privadas ativas criadas no período.
+- Buscas não são contadas: a busca dispara a cada pausa da digitação, então contar requisições mediria digitação, não resultado. A medida é feita no resultado (o endereço salvo).
+- Painel: quadro recolhível "Qualidade dos endereços" (carrega só ao abrir; períodos 7/30/90 dias).
+- Verificações: `TestHTTPAddressMetrics` (contrato OpenAPI validado; entregador recebe 403; período inválido 422; ponto aceito a ~15 m do anterior gera mediana entre 10 e 20 m; outro tenant não vê nada). `go test -race ./...` sem falhas; cenários 3 vezes PASS; frontend 44 testes e build ok. Navegador (localhost): quadro mostra os dados do banco de desenvolvimento; em 375 px sem rolagem horizontal (a tabela tinha alargado a página e foi corrigida).
+- NOT_RUN: leitor de tela.
+
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
 - **D-03, provedor de mapas e geocodificação:** agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
@@ -145,6 +157,6 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 
 ## Próximo passo executável
 1. Dono: decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
-2. M2, parte 2c (depois de D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
+2. M2, parte 3 (depois de D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.

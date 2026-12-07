@@ -591,6 +591,22 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/PendingObservation" } }
+  /api/v1/address-metrics:
+    get:
+      tags: [addresses]
+      summary: Qualidade dos endereços do estabelecimento (só contagens e distâncias)
+      parameters:
+        - name: days
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 365, default: 30 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Relatório do período
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AddressMetrics" }
   /api/v1/address-observations/{id}/review:
     post:
       tags: [addresses]
@@ -750,6 +766,66 @@ components:
         reviewed_at: { type: [string, "null"], format: date-time }
         review_note: { type: string }
         version: { type: integer }
+    PrecisionCounts:
+      type: object
+      additionalProperties: false
+      required: [point, street, locality, unknown]
+      properties:
+        point: { type: integer, minimum: 0 }
+        street: { type: integer, minimum: 0 }
+        locality: { type: integer, minimum: 0 }
+        unknown: { type: integer, minimum: 0 }
+    AddressMetrics:
+      type: object
+      additionalProperties: false
+      required: [days, since, addresses, cities, observations, corrections]
+      properties:
+        days: { type: integer, minimum: 1, maximum: 365 }
+        since: { type: string, format: date-time }
+        addresses:
+          type: object
+          additionalProperties: false
+          required: [total, by_source, by_precision]
+          properties:
+            total: { type: integer, minimum: 0 }
+            by_source:
+              type: object
+              additionalProperties: false
+              required: [manual, lai, correction, provider]
+              properties:
+                manual: { type: integer, minimum: 0 }
+                lai: { type: integer, minimum: 0 }
+                correction: { type: integer, minimum: 0 }
+                provider: { type: integer, minimum: 0 }
+            by_precision: { $ref: "#/components/schemas/PrecisionCounts" }
+        cities:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [city, state, total, by_precision]
+            properties:
+              city: { type: string }
+              state: { type: string }
+              total: { type: integer, minimum: 0 }
+              by_precision: { $ref: "#/components/schemas/PrecisionCounts" }
+        observations:
+          type: object
+          additionalProperties: false
+          required: [pending, accepted, rejected, accepted_with_previous, accepted_without_previous, error_median_m, error_p90_m]
+          properties:
+            pending: { type: integer, minimum: 0 }
+            accepted: { type: integer, minimum: 0 }
+            rejected: { type: integer, minimum: 0 }
+            accepted_with_previous: { type: integer, minimum: 0 }
+            accepted_without_previous: { type: integer, minimum: 0 }
+            error_median_m:
+              description: Mediana, em metros, da distância entre a localização anterior e o ponto aceito
+              oneOf: [{ type: "null" }, { type: number, minimum: 0 }]
+            error_p90_m:
+              oneOf: [{ type: "null" }, { type: number, minimum: 0 }]
+        corrections: { type: integer, minimum: 0 }
     PendingObservation:
       allOf:
         - { $ref: "#/components/schemas/AddressObservation" }

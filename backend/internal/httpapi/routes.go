@@ -3,11 +3,13 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/delivery/backend/internal/access"
+	"github.com/delivery/backend/internal/addressmetrics"
 	"github.com/delivery/backend/internal/auth"
 	"github.com/delivery/backend/internal/couriers"
 	"github.com/delivery/backend/internal/courierview"
@@ -209,6 +211,21 @@ func (s *server) customerRoutes(mux *http.ServeMux) {
 	s.handle(mux, "GET", "/api/v1/address-observations", func(w http.ResponseWriter, r *http.Request) {
 		s.query(w, r, one(access.AddressesReviewLocation), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
 			return observations.ListPending(ctx, tx, 50)
+		})
+	})
+	s.handle(mux, "GET", "/api/v1/address-metrics", func(w http.ResponseWriter, r *http.Request) {
+		raw, given := r.URL.Query().Get("days"), r.URL.Query().Has("days")
+		n, convErr := strconv.Atoi(raw)
+		if given && convErr != nil {
+			n = 0
+		}
+		days, err := addressmetrics.ParseDays(n, given)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.query(w, r, one(access.AddressesReviewLocation), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return addressmetrics.Build(ctx, tx, days)
 		})
 	})
 	s.handle(mux, "POST", "/api/v1/address-observations/{id}/review", func(w http.ResponseWriter, r *http.Request) {
