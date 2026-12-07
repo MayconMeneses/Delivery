@@ -178,6 +178,16 @@ func Review(ctx context.Context, tx pgx.Tx, actor, id string, in ReviewInput) (R
 	if before.Status != "pending" {
 		return ReviewResult{}, apperr.New(apperr.ErrConflict, "ponto já foi revisado")
 	}
+	// Erro observado: medido antes de aceitar, porque aceitar sobrescreve a localização.
+	// Trava o endereço aqui (ordem: observação, depois endereço).
+	var prevDistance *float64
+	if err := tx.QueryRow(ctx, `
+		SELECT public.ST_Distance(a.location, o.location)
+		  FROM app.customer_addresses a, app.address_observations o
+		 WHERE a.id = $1 AND o.id = $2
+		   FOR UPDATE OF a`, before.AddressID, id).Scan(&prevDistance); err != nil {
+		return ReviewResult{}, apperr.FromDB(err)
+	}
 	var res ReviewResult
 	status := "rejected"
 	if in.Decision == "accept" {
@@ -190,9 +200,10 @@ func Review(ctx context.Context, tx pgx.Tx, actor, id string, in ReviewInput) (R
 	}
 	res.Observation, err = scan(tx.QueryRow(ctx, `
 		UPDATE app.address_observations
-		   SET status = $2, reviewed_by = $3, reviewed_at = now(), review_note = $4, version = version + 1
+		   SET status = $2, reviewed_by = $3, reviewed_at = now(), review_note = $4,
+		       prev_distance_m = $5, version = version + 1
 		 WHERE id = $1
-		RETURNING `+cols, id, status, actor, in.Note))
+		RETURNING `+cols, id, status, actor, in.Note, prevDistance))
 	if err != nil {
 		return ReviewResult{}, err
 	}

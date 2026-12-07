@@ -46,6 +46,19 @@ export interface PendingObservation extends AddressObservation {
   current_lat: number | null; current_lng: number | null; distance_m: number | null
 }
 
+export interface PrecisionCounts { point: number; street: number; locality: number; unknown: number }
+export interface AddressMetrics {
+  days: number; since: string
+  addresses: { total: number; by_source: { manual: number; lai: number; correction: number; provider: number }; by_precision: PrecisionCounts }
+  cities: { city: string; state: string; total: number; by_precision: PrecisionCounts }[]
+  observations: {
+    pending: number; accepted: number; rejected: number
+    accepted_with_previous: number; accepted_without_previous: number
+    error_median_m: number | null; error_p90_m: number | null
+  }
+  corrections: number
+}
+
 export interface AddressSuggestion {
   kind: 'street' | 'locality' | 'correction' | 'provider'
   ref: string
@@ -179,6 +192,7 @@ export const api = {
     request<Customer>('POST', '/api/v1/customers', c, key),
   recordLocation: (deliveryId: string, p: { lat: number; lng: number; accuracy_m: number }, key: string) =>
     request<AddressObservation>('POST', `/api/v1/deliveries/${enc(deliveryId)}/location`, p, key),
+  addressMetrics: (days: number) => request<AddressMetrics>('GET', '/api/v1/address-metrics?days=' + days),
   pendingObservations: () => request<PendingObservation[]>('GET', '/api/v1/address-observations'),
   reviewObservation: (id: string, decision: 'accept' | 'reject', note: string, expected_version: number, key: string) =>
     request<{ observation: AddressObservation; address: Address | null }>('POST',
