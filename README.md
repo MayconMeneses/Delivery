@@ -53,6 +53,8 @@ $env:DELIVERY_MIGRATOR_DSN="postgres://delivery_migrator:dev_migrator_pw@localho
 go run ./cmd/seed-lai
 # base OFICIAL da região inicial (Croatá-CE: município e distritos do IBGE, sem coordenadas)
 go run ./cmd/load-lai
+# retenção LGPD: apaga pontos da porta pendentes/recusados com mais de 180 dias (rodar 1x por dia)
+go run ./cmd/purge-observations
 # 3) API aceitando o painel local
 $env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
 go run ./cmd/api

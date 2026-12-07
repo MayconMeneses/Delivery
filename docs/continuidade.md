@@ -1,7 +1,7 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b e 2a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana). Mapa e provedor dependem de D-03.
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a e 2b feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana e retenção de 180 dias). Mapa e provedor dependem de D-03.
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
 - **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
@@ -111,10 +111,15 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Revisão humana: nova permissão `addresses.review_location` (dono, gerente, despachante). Aceitar troca a localização do endereço para precisão `point`, qualidade aproximada, com a precisão do GPS registrada; pedidos antigos não mudam (snapshot). Recusar só fecha a observação. Tudo auditado.
 - API: `POST /api/v1/deliveries/{id}/location`, `GET /api/v1/address-observations`, `POST /api/v1/address-observations/{id}/review`, no contrato OpenAPI.
 - Telas: botão "Salvar localização da porta" no cartão do entregador (em rota), com mensagens para permissão negada, tempo esgotado e precisão ruim; painel "Localizações para revisar" com Aceitar/Recusar e link para conferir o ponto.
-- **LGPD:** não é rastreamento. Um ponto por entrega, só com toque do entregador, finalidade escrita na tela (melhorar o endereço do cliente). Retenção prevista: 180 dias para pontos pendentes/recusados; **o job de limpeza ainda não existe**.
+- **LGPD:** não é rastreamento. Um ponto por entrega, só com toque do entregador, finalidade escrita na tela (melhorar o endereço do cliente). Retenção: 180 dias para pontos pendentes/recusados (feito na parte 2b, abaixo).
 - Em produção a geolocalização do navegador exige HTTPS.
 - Verificações: gofmt e vet limpos; `go test -race ./...` 64 PASS; cenários 3 vezes = 111 PASS; frontend 40 testes PASS e build ok. Navegador (localhost, GPS simulado): negação mostra a mensagem e mantém "Entreguei"; sucesso salva (precisão 12 m), botão some; dono vê o ponto a 15 m do atual, aceita; banco confirma `accepted|point|approximate|12.4` e as três entradas de auditoria.
 - NOT_RUN: GPS real em celular; leitor de tela.
+
+## Feito em 2026-12-07 (M2, parte 2b: retenção dos pontos da porta)
+- Migration `00005_observation_retention.sql`: políticas `retention_purge` (DELETE) e `retention_purge_read` (SELECT, exigida pelo PostgreSQL para DELETE com filtro), só para `delivery_migrator`, só com a marca `app.retention_purge` da transação e só para pontos pendentes/recusados com mais de 180 dias. Ponto aceito fica (é a origem da localização do endereço). A aplicação não tem permissão de apagar.
+- `observations.PurgeExpired` e o comando `cmd/purge-observations` (papel migrator, conta por tenant, sem dados pessoais na saída). **Agendamento diário ainda não configurado:** depende de onde o sistema for hospedado (M7).
+- Verificações: teste `TestObservationRetentionPurge` cobre pendente 200 dias e recusado 181 dias (apagados), aceito 400 dias, pendente recente e pendente 179 dias (mantidos), app sem permissão, migrator sem a marca não apaga, segunda execução não apaga nada. `go test -race ./...` sem falhas; cenários 3 vezes PASS; banco de desenvolvimento migrado e comando rodado (total 0).
 
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
@@ -140,6 +145,6 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 
 ## Próximo passo executável
 1. Dono: decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
-2. M2, parte 2b (depois de D-03): job de retenção das observações, mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
+2. M2, parte 2c (depois de D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
