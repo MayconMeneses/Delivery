@@ -5,7 +5,7 @@
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/mayconprogramacao1-cmd/Delivery` (público). Commits locais: M1 e M2 parte 1.
 - **Bloqueio:** envio (`git push`) recusado com 403: o Git deste computador está autenticado como outra conta do GitHub (`MayconMeneses`). Precisa do dono: entrar no Git com a conta dona do repositório ou dar acesso de escrita à outra conta.
 - **Autorizações:** desenvolver conforme a diretriz. Commits e envio ao repositório acima autorizados pelo dono em 2026-12-07.
-- **Decisões pendentes do dono:** D-02 (região inicial) e D-03 (provedor de mapas/geocodificação). Ver seção do M2.
+- **Decisões:** D-02 resolvida: região inicial **Croatá-CE**. Pendente: D-03 (provedor de mapas/geocodificação). Ver seção do M2.
 
 ## Feito em 2026-12-06 (M1, parte 1)
 
@@ -97,9 +97,17 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Ocorrência sem causa confirmada:** durante a reaplicação da migração no banco de teste, um processo do PostgreSQL saiu com código 2 e o servidor se recuperou sozinho. Não se repetiu em nenhuma das rodadas seguintes. Fica em observação.
 - **Não executado / bloqueado:** mapa com marcador arrastável (BLOQUEADO por D-03: até os tiles públicos do OSM têm política de uso); provedor real; Lighthouse nas telas novas; métricas de acerto por região (precisam de uso real, §13).
 
+## Feito em 2026-12-07 (M2, parte 1b: base oficial de Croatá-CE)
+- **D-02 decidida pelo dono:** Croatá, Ceará.
+- Município e 8 distritos oficiais da API de Localidades do IBGE (Croatá, Barra do Sotero, Betânia, Lagoa da Cruz, Repartição, Santa Tereza, Vista Alegre, São Roque) versionados em `backend/internal/lai/data/ibge-2304236-croata-ce.json` com fonte, licença ("dados públicos de livre utilização, citada a fonte") e data. **Sem coordenadas:** a API não traz pontos e nenhum foi inventado; endereço escolhido por distrito fica "sem localização" até haver marcador.
+- `cmd/load-lai` carrega os dados oficiais (idempotente, papel migrator). Carregado no banco de desenvolvimento.
+- **Busca melhorada:** a similaridade agora vale nos dois sentidos, então texto com palavras a mais ("betânia croatá", "sitio em betania", "rua 2, barra do sotero") encontra o distrito. Esse sentido não usa índice; aceitável para a base de um município, revisar quando crescer.
+- Verificações: `go test -race ./...` ok; cenários 3 vezes = 75/75 PASS (25 testes × 3); navegador (localhost) confirmou as buscas acima e que texto sem relação não sugere nada.
+- **Ainda não há ruas reais de Croatá.** Fontes possíveis: Cadastro Nacional de Endereços para Fins Estatísticos (CNEFE, IBGE, dados abertos) ou OpenStreetMap (licença ODbL, parte da D-03). Baixar e importar arquivo grande exige a sua autorização.
+
 ### Decisões pedidas ao dono
-- **D-02, região inicial:** cidade/estado do primeiro estabelecimento. Define que base local carregar e qual provedor tem melhor qualidade ali.
-- **D-03, provedor de mapas e geocodificação:** depende da D-02. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
+- **D-02, região inicial:** resolvida (Croatá-CE).
+- **D-03, provedor de mapas e geocodificação:** agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
   1. Google Maps Platform (Geocoding/Places): boa cobertura no Brasil; cobrança por uso; termos restringem cache e exibição em mapa de outro fornecedor.
   2. Fornecedor com dados OpenStreetMap (Nominatim/Photon operado por terceiros, ou instância própria): licença ODbL (atribuição e compartilhamento pela mesma licença em bases derivadas); qualidade varia muito por cidade. A instância pública do Nominatim não pode ser usada para autocomplete (§14).
   3. Só base local + marcador manual no início: custo zero de provedor, mais trabalho de curadoria; exige ao menos os tiles do mapa (também é decisão de fornecedor).
@@ -120,7 +128,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Dono: liberar o envio ao GitHub (conta) e decidir D-02 e D-03.
+1. Dono: liberar o envio ao GitHub (conta), decidir D-03 e autorizar (ou não) a importação de ruas do CNEFE para Croatá.
 2. M2, parte 2 (depois de D-02/D-03): mapa com marcador e confirmação humana, adaptador do provedor escolhido com orçamento por tenant, revisão de correções, métricas de acerto por região.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.

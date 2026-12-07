@@ -46,7 +46,7 @@
 | ID | Decisão | Bloqueia | Recomendação |
 |---|---|---|---|
 | D-01 | Local do repositório | — | **Resolvida pelo dono:** o projeto fica na pasta atual (o OneDrive está desativado, só restou o nome) |
-| D-02 | Região inicial (cidade/estado) | M2 (LAI) | Informar quando possível |
+| D-02 | Região inicial (cidade/estado) | M2 (LAI) | **Resolvida pelo dono em 2026-12-07:** Croatá, Ceará (IBGE 2304236, microrregião da Ibiapaba) |
 | D-03 | Provedor de mapas/geocodificação (Google, fornecedor OSM, instância própria) | M2 | Avaliar no M2 com a região definida |
 | D-04 | Perfil do primeiro estabelecimento (ramo, volume real, número de entregadores) | Metas e M3 | Informar quando houver cliente piloto |
 | D-05 | Modelo financeiro (taxa por entrega, diária do entregador, repasse) | M4 | Decidir antes do M4 |
