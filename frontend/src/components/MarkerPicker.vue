@@ -3,15 +3,17 @@
 // tocar em "Confirmar este ponto".
 import { computed, ref } from 'vue'
 import MapView, { type MapPoint } from './MapView.vue'
+import { initialMarker } from '../lib/addressPick'
 import { POINT_ZOOM, defaultView, mapKey, roundCoord, validLatLng, type MapView as View } from '../lib/mapConfig'
 
-const props = defineProps<{ lat: number | null; lng: number | null }>()
+const props = defineProps<{ lat: number | null; lng: number | null; confirmed: boolean }>()
 const emit = defineEmits<{ confirm: [lat: number, lng: number]; cancel: [] }>()
 
 const start: View = validLatLng(props.lat, props.lng)
   ? { lat: props.lat!, lng: props.lng!, zoom: POINT_ZOOM }
   : defaultView()
-const point = ref<{ lat: number; lng: number } | null>(validLatLng(props.lat, props.lng) ? { lat: props.lat!, lng: props.lng! } : null)
+// Ponto aproximado (da rua ou do bairro) só posiciona o mapa: já marcado, um clique o confirmaria como porta.
+const point = ref(initialMarker(props.lat, props.lng, props.confirmed))
 const mapRef = ref<{ center: () => { lat: number; lng: number } | null } | null>(null)
 const hasMap = mapKey() !== ''
 

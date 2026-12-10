@@ -154,6 +154,15 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
   2. Fornecedor com dados OpenStreetMap (Nominatim/Photon operado por terceiros, ou instância própria): licença ODbL (atribuição e compartilhamento pela mesma licença em bases derivadas); qualidade varia muito por cidade. A instância pública do Nominatim não pode ser usada para autocomplete (§14).
   3. Só base local + marcador manual no início: custo zero de provedor, mais trabalho de curadoria; exige ao menos os tiles do mapa (também é decisão de fornecedor).
 
+## Feito em 2026-12-10 (M2, ruas de Croatá: CNEFE do IBGE)
+- **Autorizado pelo dono.** Fonte: CNEFE, Censo 2022, `2304236_CROATA.zip` (222.502 bytes, SHA-256 `fb9b927a35f471e8c863159c3dc28ca3af05ae440370c3460289584b2ce107a1`). O CSV original **não** é versionado nem fica no banco.
+- `cmd/build-cnefe` + `internal/cnefebuild`: agregam 11.219 endereços em **44 localidades e 256 ruas por bairro** (`internal/lai/data/cnefe/2304236.json`). Vias "sem denominação" ficam de fora. Coordenada só com 5+ endereços e lugar compacto, arredondada (~100 m): precisão de rua, nunca de porta.
+- `cmd/load-lai` carrega (idempotente; origem `import`, `cnefe2022:<código>`). Para recarregar uma versão nova do arquivo será preciso um passo de atualização (não existe).
+- **Regressão achada por teste e corrigida:** com as ruas, "são roque" listava só estradas e escondia o distrito. A ordenação passou a somar a semelhança do texto inteiro; correções da loja seguem na frente com a mesma nota.
+- **Risco corrigido:** o mapa abria com o ponto aproximado da rua já marcado, e um clique o confirmaria como porta. Agora ele só posiciona o mapa (`initialMarker`).
+- Verificações: testes de backend PASS (3 repetições); frontend 53 testes, tipos e build ok; navegador: busca, preenchimento, mapa e gravação ok.
+- Limites: dados de 2022; nomes sem acento na fonte (só os certos foram acentuados); grafias duplicadas do IBGE (ex.: Luis/Luiz de Pinho) mantidas; dicionário de campos (XLS) baixado mas não lido (sem leitor instalado). Conferência dos nomes por quem conhece a cidade: NOT_RUN.
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -170,7 +179,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Dono: autorizar (ou não) a importação de ruas do CNEFE para Croatá.
+1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.

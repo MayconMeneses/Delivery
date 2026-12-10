@@ -51,7 +51,7 @@ go run ./cmd/seed
 # base de endereços FICTÍCIA ("Cidade Demonstração") para a busca de endereço
 $env:DELIVERY_MIGRATOR_DSN="postgres://delivery_migrator:dev_migrator_pw@localhost:5433/delivery?sslmode=disable"
 go run ./cmd/seed-lai
-# base OFICIAL da região inicial (Croatá-CE: município e distritos do IBGE, sem coordenadas)
+# base OFICIAL da região inicial (Croatá-CE, IBGE: distritos, bairros, comunidades e ruas)
 go run ./cmd/load-lai
 # retenção LGPD: apaga pontos da porta pendentes/recusados com mais de 180 dias (rodar 1x por dia)
 go run ./cmd/purge-observations
