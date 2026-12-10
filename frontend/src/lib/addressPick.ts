@@ -64,6 +64,11 @@ export function confirmMarker(form: AddressForm, lat: number, lng: number): Addr
   return { ...form, lat, lng, location_confirmed: true }
 }
 
+/** Marcador já posto ao abrir o mapa: só se a pessoa confirmou a porta antes. */
+export function initialMarker(lat: number | null, lng: number | null, confirmed: boolean): { lat: number; lng: number } | null {
+  return confirmed && lat != null && lng != null ? { lat, lng } : null
+}
+
 /** Precisão que o servidor vai calcular, para mostrar antes de salvar. */
 export function formPrecision(form: AddressForm, picked: AddressSuggestion | null): string {
   if (form.lat == null) return 'unknown'

@@ -1,0 +1,1878 @@
+{
+ "source": "IBGE - CNEFE, Censo Demográfico 2022, agregado por rua e localidade",
+ "license": "IBGE: dados públicos de livre utilização, citada a fonte",
+ "retrieved_at": "2026-12-10",
+ "ibge_id": "2304236",
+ "localities": [
+  {
+   "name": "Alegre",
+   "kind": "community"
+  },
+  {
+   "name": "Angelin",
+   "kind": "community",
+   "lat": -4.421,
+   "lng": -40.789
+  },
+  {
+   "name": "Aningas",
+   "kind": "community",
+   "lat": -4.348,
+   "lng": -40.951
+  },
+  {
+   "name": "Baixa Grande",
+   "kind": "community",
+   "lat": -4.423,
+   "lng": -40.793
+  },
+  {
+   "name": "Baixinha",
+   "kind": "community",
+   "lat": -4.415,
+   "lng": -40.791
+  },
+  {
+   "name": "Baixio",
+   "kind": "community"
+  },
+  {
+   "name": "Barrocas",
+   "kind": "community",
+   "lat": -4.406,
+   "lng": -40.928
+  },
+  {
+   "name": "Cachoeira",
+   "kind": "community",
+   "lat": -4.365,
+   "lng": -40.812
+  },
+  {
+   "name": "Caiçara",
+   "kind": "community",
+   "lat": -4.347,
+   "lng": -41.006
+  },
+  {
+   "name": "Canidezinho",
+   "kind": "community",
+   "lat": -4.402,
+   "lng": -40.926
+  },
+  {
+   "name": "Carnaubinha",
+   "kind": "community",
+   "lat": -4.314,
+   "lng": -40.948
+  },
+  {
+   "name": "Caroba",
+   "kind": "community",
+   "lat": -4.415,
+   "lng": -40.903
+  },
+  {
+   "name": "Centro",
+   "kind": "community"
+  },
+  {
+   "name": "Comunidade Quilombola Três Irmãos",
+   "kind": "community",
+   "lat": -4.435,
+   "lng": -41.082
+  },
+  {
+   "name": "Cruz",
+   "kind": "community"
+  },
+  {
+   "name": "Lagoa",
+   "kind": "community"
+  },
+  {
+   "name": "Lagoa do Sal",
+   "kind": "community",
+   "lat": -4.368,
+   "lng": -40.958
+  },
+  {
+   "name": "Lajeiro",
+   "kind": "community",
+   "lat": -4.357,
+   "lng": -41.045
+  },
+  {
+   "name": "Mambira",
+   "kind": "community",
+   "lat": -4.404,
+   "lng": -40.879
+  },
+  {
+   "name": "Melancias",
+   "kind": "community"
+  },
+  {
+   "name": "Olho Dagua da Roca",
+   "kind": "community"
+  },
+  {
+   "name": "Olho Daguinha",
+   "kind": "community",
+   "lat": -4.398,
+   "lng": -40.895
+  },
+  {
+   "name": "Poda Baixio",
+   "kind": "community",
+   "lat": -4.426,
+   "lng": -40.877
+  },
+  {
+   "name": "Sítio Carnaubal",
+   "kind": "rural_locality",
+   "lat": -4.381,
+   "lng": -40.949
+  },
+  {
+   "name": "Sítio Irapua",
+   "kind": "rural_locality",
+   "lat": -4.431,
+   "lng": -40.911
+  },
+  {
+   "name": "Sítio Piaus",
+   "kind": "rural_locality",
+   "lat": -4.445,
+   "lng": -40.919
+  },
+  {
+   "name": "Sítio Tuncas",
+   "kind": "rural_locality",
+   "lat": -4.408,
+   "lng": -40.872
+  },
+  {
+   "name": "Urucu",
+   "kind": "community",
+   "lat": -4.384,
+   "lng": -40.853
+  },
+  {
+   "name": "Vazante",
+   "kind": "community",
+   "lat": -4.318,
+   "lng": -40.899
+  },
+  {
+   "name": "Veados",
+   "kind": "community",
+   "lat": -4.373,
+   "lng": -41.053
+  },
+  {
+   "name": "Vereda",
+   "kind": "community",
+   "lat": -4.409,
+   "lng": -40.835
+  },
+  {
+   "name": "Volta do Rio",
+   "kind": "community",
+   "lat": -4.394,
+   "lng": -40.939
+  },
+  {
+   "name": "Alto do Luiz Tomaz",
+   "kind": "community",
+   "lat": -4.357,
+   "lng": -40.862
+  },
+  {
+   "name": "Loteamento Novo Croatá",
+   "kind": "community",
+   "lat": -4.415,
+   "lng": -40.914
+  },
+  {
+   "name": "Sítio Andrade",
+   "kind": "rural_locality"
+  },
+  {
+   "name": "Sítio Boca do Saco",
+   "kind": "rural_locality",
+   "lat": -4.411,
+   "lng": -40.913
+  },
+  {
+   "name": "Sítio Campestre",
+   "kind": "rural_locality",
+   "lat": -4.361,
+   "lng": -40.773
+  },
+  {
+   "name": "Sítio Campos",
+   "kind": "rural_locality"
+  },
+  {
+   "name": "Sítio Canaã",
+   "kind": "rural_locality",
+   "lat": -4.411,
+   "lng": -40.912
+  },
+  {
+   "name": "Sítio Cancelas",
+   "kind": "rural_locality"
+  },
+  {
+   "name": "Sítio Gengibre",
+   "kind": "rural_locality",
+   "lat": -4.363,
+   "lng": -40.856
+  },
+  {
+   "name": "Sítio Olho da Aguinha",
+   "kind": "rural_locality",
+   "lat": -4.396,
+   "lng": -40.888
+  },
+  {
+   "name": "Sítio São José",
+   "kind": "rural_locality",
+   "lat": -4.365,
+   "lng": -40.78
+  },
+  {
+   "name": "Sítio Taboca",
+   "kind": "rural_locality",
+   "lat": -4.379,
+   "lng": -40.781
+  }
+ ],
+ "streets": [
+  {
+   "name": "Avenida Deputado Eufrasino Neto",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.36,
+   "lng": -40.867
+  },
+  {
+   "name": "Avenida Deputado José Maria Melo",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.353,
+   "lng": -40.862
+  },
+  {
+   "name": "Avenida Joaquim Sotero",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.341,
+   "lng": -40.946
+  },
+  {
+   "name": "Avenida Maria da Conceição",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.379,
+   "lng": -40.83
+  },
+  {
+   "name": "Avenida Parque Norte",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.416,
+   "lng": -40.902
+  },
+  {
+   "name": "Avenida Parque Oeste",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.905
+  },
+  {
+   "name": "Avenida Parque Sul",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.419,
+   "lng": -40.905
+  },
+  {
+   "name": "Avenida Parque Sul",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.418,
+   "lng": -40.908
+  },
+  {
+   "name": "Avenida Presidente Castelo Branco",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.412,
+   "lng": -40.906
+  },
+  {
+   "name": "Avenida Presidente Castelo Branco",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.412,
+   "lng": -40.906
+  },
+  {
+   "name": "Avenida São Francisco",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.419,
+   "lng": -40.908
+  },
+  {
+   "name": "Avenida Tiradentes",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.908
+  },
+  {
+   "name": "Entrada Baixio para São Roque",
+   "postal_code": "62390-000",
+   "locality": "Baixio",
+   "lat": -4.424,
+   "lng": -40.851
+  },
+  {
+   "name": "Entrada Baixio para São Roque",
+   "postal_code": "62390-000",
+   "locality": "Vereda"
+  },
+  {
+   "name": "Entrada Tuncas Croatá",
+   "postal_code": "62390-000",
+   "locality": "Sítio Tuncas",
+   "lat": -4.408,
+   "lng": -40.873
+  },
+  {
+   "name": "Entrada para São Roque",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.393,
+   "lng": -40.806
+  },
+  {
+   "name": "Estrada Alegre Barra do Sotero",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada Angelim",
+   "postal_code": "62390-000",
+   "locality": "Angelin"
+  },
+  {
+   "name": "Estrada Baixa Grande",
+   "postal_code": "62390-000",
+   "locality": "Baixa Grande",
+   "lat": -4.423,
+   "lng": -40.793
+  },
+  {
+   "name": "Estrada Baixio Croatá",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Estrada Barra do Sotero Croatá",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Aningas"
+  },
+  {
+   "name": "Estrada Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Canidezinho",
+   "lat": -4.402,
+   "lng": -40.926
+  },
+  {
+   "name": "Estrada Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Melancias"
+  },
+  {
+   "name": "Estrada Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Volta do Rio",
+   "lat": -4.394,
+   "lng": -40.94
+  },
+  {
+   "name": "Estrada Cachoeira",
+   "postal_code": "62390-000",
+   "locality": "Cachoeira"
+  },
+  {
+   "name": "Estrada Cachoeira",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Estrada Caiçara Santa Tereza",
+   "postal_code": "62390-000",
+   "locality": "Cruz"
+  },
+  {
+   "name": "Estrada Caiçara Santa Tereza",
+   "postal_code": "62390-000",
+   "locality": "Lajeiro",
+   "lat": -4.357,
+   "lng": -41.045
+  },
+  {
+   "name": "Estrada Caiçara Santa Tereza",
+   "postal_code": "62390-000",
+   "locality": "Veados",
+   "lat": -4.373,
+   "lng": -41.053
+  },
+  {
+   "name": "Estrada Caiçara Santa Tereza",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.376,
+   "lng": -41.063
+  },
+  {
+   "name": "Estrada Caiçara",
+   "postal_code": "62390-000",
+   "locality": "Caiçara",
+   "lat": -4.347,
+   "lng": -41.006
+  },
+  {
+   "name": "Estrada Caiçara",
+   "postal_code": "62390-000",
+   "locality": "Lagoa do Sal"
+  },
+  {
+   "name": "Estrada Caiçara",
+   "postal_code": "62390-000",
+   "locality": "Sítio Carnaubal"
+  },
+  {
+   "name": "Estrada Canindé Grande Grosso",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Carnaubinha",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada Croatá América",
+   "postal_code": "62390-000",
+   "locality": "Poda Baixio"
+  },
+  {
+   "name": "Estrada Croatá Ipueiras",
+   "postal_code": "62390-000",
+   "locality": "Baixio",
+   "lat": -4.425,
+   "lng": -40.886
+  },
+  {
+   "name": "Estrada Croatá Olho Daguinha Lagoa",
+   "postal_code": "62390-000",
+   "locality": "Lagoa",
+   "lat": -4.389,
+   "lng": -40.88
+  },
+  {
+   "name": "Estrada Croatá Olho Daguinha Lagoa",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.385,
+   "lng": -40.879
+  },
+  {
+   "name": "Estrada Croatá Santa Tereza",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Croatá Tucuns",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.398,
+   "lng": -41.062
+  },
+  {
+   "name": "Estrada Croatá Tuncas",
+   "postal_code": "62390-000",
+   "locality": "Mambira",
+   "lat": -4.404,
+   "lng": -40.879
+  },
+  {
+   "name": "Estrada Croatá Tuncas",
+   "postal_code": "62390-000",
+   "locality": "Sítio Tuncas"
+  },
+  {
+   "name": "Estrada Croatá Vila Holanda",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Estrada Croatá a Santa Tereza",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Grossos Canindé Grande",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Irapua",
+   "postal_code": "62390-000",
+   "locality": "Sítio Irapua",
+   "lat": -4.433,
+   "lng": -40.912
+  },
+  {
+   "name": "Estrada Jardim",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.358,
+   "lng": -40.954
+  },
+  {
+   "name": "Estrada José Maria de Melo",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.405,
+   "lng": -40.9
+  },
+  {
+   "name": "Estrada José Maria de Melo",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.405,
+   "lng": -40.9
+  },
+  {
+   "name": "Estrada Lagoa São Roque",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Estrada Lagoa da Cruz São Roque",
+   "postal_code": "62395-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Estrada Malhada Campo do Mel",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Malhada Vermelha Campos do Mel",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Malhada Vermelha Carnaubinha",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Pau Brasil Repartição",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.395,
+   "lng": -40.793
+  },
+  {
+   "name": "Estrada Pavimentada Via Bairro Canaã",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  },
+  {
+   "name": "Estrada Piaus Croatá",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Estrada Repartição São Roque",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.389,
+   "lng": -40.81
+  },
+  {
+   "name": "Estrada Santa Teresa",
+   "postal_code": "62390-000",
+   "locality": "Barrocas",
+   "lat": -4.406,
+   "lng": -40.928
+  },
+  {
+   "name": "Estrada Santa Teresa",
+   "postal_code": "62390-000",
+   "locality": "Volta do Rio",
+   "lat": -4.401,
+   "lng": -40.936
+  },
+  {
+   "name": "Estrada Santa Tereza Campo do Mel",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Santa Tereza Malhada Vermelha",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.426,
+   "lng": -41.079
+  },
+  {
+   "name": "Estrada Santa Tereza",
+   "postal_code": "62390-000",
+   "locality": "Volta do Rio"
+  },
+  {
+   "name": "Estrada São Francisco Vista Alegre",
+   "postal_code": "62390-000",
+   "district": "230423645",
+   "lat": -4.463,
+   "lng": -40.873
+  },
+  {
+   "name": "Estrada São Roque Lagoa da Cruz",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.379,
+   "lng": -40.856
+  },
+  {
+   "name": "Estrada São Roque Lagoa da Cruz",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Estrada São Roque São José",
+   "postal_code": "62390-000",
+   "locality": "Cachoeira"
+  },
+  {
+   "name": "Estrada São Roque para América",
+   "postal_code": "62390-000",
+   "locality": "Urucu",
+   "lat": -4.384,
+   "lng": -40.852
+  },
+  {
+   "name": "Estrada São Roque para América",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.384,
+   "lng": -40.824
+  },
+  {
+   "name": "Estrada Sítio Baixinha",
+   "postal_code": "62390-000",
+   "locality": "Baixinha",
+   "lat": -4.417,
+   "lng": -40.79
+  },
+  {
+   "name": "Estrada Taboca Repartição",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Estrada Taboca",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Estrada Trapia Piçarra",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  },
+  {
+   "name": "Estrada Três Irmãos a Angico",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Tuncas Croatá",
+   "postal_code": "62390-000",
+   "locality": "Sítio Tuncas"
+  },
+  {
+   "name": "Estrada Urucu Lagoa da Cruz",
+   "postal_code": "62395-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Estrada Urucu São Roque",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.383,
+   "lng": -40.873
+  },
+  {
+   "name": "Estrada Vazante Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Vazante",
+   "lat": -4.319,
+   "lng": -40.899
+  },
+  {
+   "name": "Estrada Vazante Barra do Sotero",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada Vazante",
+   "postal_code": "62390-000",
+   "locality": "Vazante"
+  },
+  {
+   "name": "Estrada Veado dos Matias",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Estrada Vista Alegre Piaus",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Estrada da Fazenda",
+   "postal_code": "62390-000",
+   "locality": "Vereda"
+  },
+  {
+   "name": "Estrada da Lagoa para o Urucu",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.386,
+   "lng": -40.882
+  },
+  {
+   "name": "Estrada de Olho Daguinha",
+   "postal_code": "62390-000",
+   "locality": "Caroba"
+  },
+  {
+   "name": "Estrada de Repartição a América",
+   "postal_code": "62390-000",
+   "locality": "Baixa Grande"
+  },
+  {
+   "name": "Estrada de São Francisco",
+   "postal_code": "62390-000",
+   "district": "230423645",
+   "lat": -4.464,
+   "lng": -40.851
+  },
+  {
+   "name": "Estrada de Vazante",
+   "postal_code": "62390-000",
+   "locality": "Vazante",
+   "lat": -4.316,
+   "lng": -40.896
+  },
+  {
+   "name": "Estrada de Vazante",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada do São Roque São José",
+   "postal_code": "62390-000",
+   "locality": "Cachoeira"
+  },
+  {
+   "name": "Estrada do São Roque São José",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Estrada para Alegre",
+   "postal_code": "62390-000",
+   "locality": "Alegre"
+  },
+  {
+   "name": "Estrada para Alegre",
+   "postal_code": "62390-000",
+   "locality": "Carnaubinha"
+  },
+  {
+   "name": "Estrada para América",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.397,
+   "lng": -40.801
+  },
+  {
+   "name": "Estrada para Angelin",
+   "postal_code": "62390-000",
+   "locality": "Angelin",
+   "lat": -4.421,
+   "lng": -40.789
+  },
+  {
+   "name": "Estrada para Baixinha",
+   "postal_code": "62390-000",
+   "locality": "Baixinha"
+  },
+  {
+   "name": "Estrada para Baixio",
+   "postal_code": "62390-000",
+   "locality": "Baixio",
+   "lat": -4.428,
+   "lng": -40.862
+  },
+  {
+   "name": "Estrada para Barra do Sotero",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  },
+  {
+   "name": "Estrada para Barra",
+   "postal_code": "62390-000",
+   "locality": "Melancias",
+   "lat": -4.371,
+   "lng": -40.951
+  },
+  {
+   "name": "Estrada para Campo do Mel",
+   "postal_code": "62390-000",
+   "locality": "Olho Dagua da Roca"
+  },
+  {
+   "name": "Estrada para Campo do Mel",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.426,
+   "lng": -41.078
+  },
+  {
+   "name": "Estrada para Carnaubal",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Estrada para Croatá",
+   "postal_code": "62390-000",
+   "locality": "Poda Baixio",
+   "lat": -4.426,
+   "lng": -40.879
+  },
+  {
+   "name": "Estrada para Croatá",
+   "postal_code": "62390-000",
+   "district": "230423645",
+   "lat": -4.47,
+   "lng": -40.888
+  },
+  {
+   "name": "Estrada para Lagoa da Cruz",
+   "postal_code": "62399-000",
+   "locality": "Olho Daguinha",
+   "lat": -4.405,
+   "lng": -40.898
+  },
+  {
+   "name": "Estrada para Lagoa da Cruz",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Estrada para Piaus",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.436,
+   "lng": -40.913
+  },
+  {
+   "name": "Estrada para Piaus",
+   "postal_code": "62390-000",
+   "locality": "Sítio Irapua"
+  },
+  {
+   "name": "Estrada para Repartição",
+   "postal_code": "62390-000",
+   "locality": "Baixinha"
+  },
+  {
+   "name": "Estrada para Repartição",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Estrada para Repartição",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.387,
+   "lng": -40.819
+  },
+  {
+   "name": "Estrada para São Francisco",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Estrada para São Roque",
+   "postal_code": "62390-000",
+   "locality": "Urucu"
+  },
+  {
+   "name": "Estrada para São Roque",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.378,
+   "lng": -40.856
+  },
+  {
+   "name": "Estrada para São Roque",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.391,
+   "lng": -40.812
+  },
+  {
+   "name": "Estrada para São Roque",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Estrada para Taboca",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.396,
+   "lng": -40.8
+  },
+  {
+   "name": "Estrada para Urucu",
+   "postal_code": "62390-000",
+   "locality": "Urucu",
+   "lat": -4.383,
+   "lng": -40.859
+  },
+  {
+   "name": "Estrada para Vista Alegre",
+   "postal_code": "62390-000",
+   "district": "230423645"
+  },
+  {
+   "name": "Praça José Eugênio",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.34,
+   "lng": -40.946
+  },
+  {
+   "name": "Praça Luiz Crateus",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.865
+  },
+  {
+   "name": "Praça Magid Simão",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.339,
+   "lng": -40.946
+  },
+  {
+   "name": "Praça Nossa Senhora das Dores",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  },
+  {
+   "name": "Praça Nossa Senhora de Fátima",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.357,
+   "lng": -40.863
+  },
+  {
+   "name": "Praça da Liberdade",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.908
+  },
+  {
+   "name": "Rodovia Croatá a Guaraciaba",
+   "postal_code": "62390-000",
+   "locality": "Olho Daguinha"
+  },
+  {
+   "name": "Rodovia Guaraciaba do Norte",
+   "postal_code": "62390-000",
+   "locality": "Olho Daguinha",
+   "lat": -4.397,
+   "lng": -40.895
+  },
+  {
+   "name": "Rodovia José Maria Melo",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.328,
+   "lng": -40.904
+  },
+  {
+   "name": "Rodovia José Maria Melo",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rodovia Lagoa da Cruz Betânia",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.37,
+   "lng": -40.877
+  },
+  {
+   "name": "Rua Abdias de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.421,
+   "lng": -40.908
+  },
+  {
+   "name": "Rua Agemiro Gonçalves",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.343,
+   "lng": -40.948
+  },
+  {
+   "name": "Rua Amadeu Moraes",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.356,
+   "lng": -40.861
+  },
+  {
+   "name": "Rua Ambrósio Mateus",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Ambrósio Mateus",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Amália Otaviano",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.412,
+   "lng": -40.904
+  },
+  {
+   "name": "Rua André Thomaz",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.908
+  },
+  {
+   "name": "Rua Antônio Saturnino",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.903
+  },
+  {
+   "name": "Rua Antônio Saturnino",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.903
+  },
+  {
+   "name": "Rua Antônio de Oliveira",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.38,
+   "lng": -40.828
+  },
+  {
+   "name": "Rua Argemiro Gonçalves",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.341,
+   "lng": -40.947
+  },
+  {
+   "name": "Rua Betânia 10",
+   "postal_code": "62390-000",
+   "district": "230423620"
+  },
+  {
+   "name": "Rua Chico Crispa",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.378,
+   "lng": -40.833
+  },
+  {
+   "name": "Rua Chico Pedro",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.378,
+   "lng": -40.828
+  },
+  {
+   "name": "Rua Coronel Raimundo de Melo",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.909
+  },
+  {
+   "name": "Rua Cícero Padroeiro",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.357,
+   "lng": -40.864
+  },
+  {
+   "name": "Rua Deputado José Maria Melo",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.383,
+   "lng": -41.063
+  },
+  {
+   "name": "Rua Deusdete de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.422,
+   "lng": -40.91
+  },
+  {
+   "name": "Rua Dionísia Maria do Espírito Santo",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.397,
+   "lng": -40.802
+  },
+  {
+   "name": "Rua Ediberto Lopes",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.91
+  },
+  {
+   "name": "Rua Francisco Cafaje",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.356,
+   "lng": -40.862
+  },
+  {
+   "name": "Rua Francisco Dede",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.38,
+   "lng": -40.829
+  },
+  {
+   "name": "Rua Francisco Otaviano",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.36,
+   "lng": -40.862
+  },
+  {
+   "name": "Rua Francisco Rodrigues de Lima",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.386,
+   "lng": -41.064
+  },
+  {
+   "name": "Rua Francisco Serafim",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.354,
+   "lng": -40.863
+  },
+  {
+   "name": "Rua Gentil Martins",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.864
+  },
+  {
+   "name": "Rua Germana Gonçalves",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.342,
+   "lng": -40.948
+  },
+  {
+   "name": "Rua Ginoca Melo",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.907
+  },
+  {
+   "name": "Rua Gonçalo Feliciano",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.904
+  },
+  {
+   "name": "Rua Gonçalo Feliciano",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Gonçalo Sarico",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.901
+  },
+  {
+   "name": "Rua Gonçalo Sarico",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.901
+  },
+  {
+   "name": "Rua Igreja",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Joaquim Ana",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.38,
+   "lng": -40.827
+  },
+  {
+   "name": "Rua João Braz",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.42,
+   "lng": -40.909
+  },
+  {
+   "name": "Rua João Chaves Pessoa",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.384,
+   "lng": -41.063
+  },
+  {
+   "name": "Rua João Geracino",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.357,
+   "lng": -40.863
+  },
+  {
+   "name": "Rua João Inácio",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.379,
+   "lng": -40.831
+  },
+  {
+   "name": "Rua João Otaviano",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.414,
+   "lng": -40.904
+  },
+  {
+   "name": "Rua João Otaviano",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.904
+  },
+  {
+   "name": "Rua João Tomaz",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Lagoa 10",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Lagoa 1",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.381,
+   "lng": -40.883
+  },
+  {
+   "name": "Rua Lagoa 2",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.381,
+   "lng": -40.883
+  },
+  {
+   "name": "Rua Lagoa 3",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.382,
+   "lng": -40.883
+  },
+  {
+   "name": "Rua Lagoa 4",
+   "postal_code": "62390-000",
+   "district": "230423625",
+   "lat": -4.381,
+   "lng": -40.883
+  },
+  {
+   "name": "Rua Lagoa 5",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Lagoa 6",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Lagoa 7",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Lagoa 8",
+   "postal_code": "62390-000",
+   "district": "230423625"
+  },
+  {
+   "name": "Rua Luis Pedro",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.356,
+   "lng": -40.862
+  },
+  {
+   "name": "Rua Luis de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.907
+  },
+  {
+   "name": "Rua Luiz de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.416,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Luiz de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.908
+  },
+  {
+   "name": "Rua Major Medeiros",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.909
+  },
+  {
+   "name": "Rua Manoel Braga",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.414,
+   "lng": -40.904
+  },
+  {
+   "name": "Rua Manoel Braga",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.906
+  },
+  {
+   "name": "Rua Manoel Francisco",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.34,
+   "lng": -40.945
+  },
+  {
+   "name": "Rua Manoel Leite",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.341,
+   "lng": -40.947
+  },
+  {
+   "name": "Rua Marcos Mineiro",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.91
+  },
+  {
+   "name": "Rua Maria Rodrigues dos Prazeres",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Rua Mariana",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.865
+  },
+  {
+   "name": "Rua Militão Felinto de Melo",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.383,
+   "lng": -41.064
+  },
+  {
+   "name": "Rua Monsenhor Antonino",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.864
+  },
+  {
+   "name": "Rua Nossa Senhora das Dores",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.414,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Nossa Senhora das Dores",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Nossa Senhora de Fátima",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.907
+  },
+  {
+   "name": "Rua Nossa Senhora de Fátima",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.386,
+   "lng": -41.062
+  },
+  {
+   "name": "Rua Princesa Isabel",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.413,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Princesa Isabel",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Projetada 01",
+   "postal_code": "62390-000",
+   "district": "230423640"
+  },
+  {
+   "name": "Rua Raimunda Alves",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.379,
+   "lng": -40.832
+  },
+  {
+   "name": "Rua Raimunda Quinto",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.354,
+   "lng": -40.863
+  },
+  {
+   "name": "Rua Raimundo Ferreira Borges",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Rua Raimundo Ferreira Nobre",
+   "postal_code": "62390-000",
+   "district": "230423620"
+  },
+  {
+   "name": "Rua Raimundo Lopes",
+   "postal_code": "62390-000",
+   "locality": "Caroba"
+  },
+  {
+   "name": "Rua Raimundo Lúcio",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Raimundo Lúcio",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.902
+  },
+  {
+   "name": "Rua Rosendo Ribeiro",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.337,
+   "lng": -40.945
+  },
+  {
+   "name": "Rua Sagrado Coração de Jesus",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.386,
+   "lng": -41.062
+  },
+  {
+   "name": "Rua Salvador Alves dos Santos",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.383,
+   "lng": -41.064
+  },
+  {
+   "name": "Rua Santa Teresa",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.413,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Santo Antônio",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.418,
+   "lng": -40.908
+  },
+  {
+   "name": "Rua Santo Expedito",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.413,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Santo Expedito",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.906
+  },
+  {
+   "name": "Rua Sotero Ribeiro",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.34,
+   "lng": -40.946
+  },
+  {
+   "name": "Rua Sátiro Carlos",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.358,
+   "lng": -40.864
+  },
+  {
+   "name": "Rua São José",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.906
+  },
+  {
+   "name": "Rua São Roque",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.412,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Teodorico Silva",
+   "postal_code": "62390-000",
+   "district": "230423635",
+   "lat": -4.397,
+   "lng": -40.803
+  },
+  {
+   "name": "Rua Thomaz Crispa",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.378,
+   "lng": -40.83
+  },
+  {
+   "name": "Rua Torquato Braz",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.414,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Torquato Braz",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.414,
+   "lng": -40.907
+  },
+  {
+   "name": "Rua Três de Maio",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Três de Maio",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.907
+  },
+  {
+   "name": "Rua Vereador Luiz de Pinho",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.382,
+   "lng": -41.064
+  },
+  {
+   "name": "Rua Vereador Raimundo Ribeiro de Abreu",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.412,
+   "lng": -40.9
+  },
+  {
+   "name": "Rua Vinte e Nove de Junho",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.863
+  },
+  {
+   "name": "Rua Vitoriano Ribeiro",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Vitoriano Ribeiro",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.415,
+   "lng": -40.905
+  },
+  {
+   "name": "Rua Wellington Melo",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.909
+  },
+  {
+   "name": "Rua da Caixa de Água",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.415,
+   "lng": -40.899
+  },
+  {
+   "name": "Rua da Igreja",
+   "postal_code": "62390-000",
+   "district": "230423645",
+   "lat": -4.468,
+   "lng": -40.885
+  },
+  {
+   "name": "Rua do Colégio",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Rua do Morro",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.358,
+   "lng": -40.863
+  },
+  {
+   "name": "Travessa Alissa",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.339,
+   "lng": -40.945
+  },
+  {
+   "name": "Travessa Boris",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.417,
+   "lng": -40.908
+  },
+  {
+   "name": "Travessa Cazuza de Pinho",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.416,
+   "lng": -40.907
+  },
+  {
+   "name": "Travessa Cícero Elias",
+   "postal_code": "62390-000",
+   "locality": "Caroba",
+   "lat": -4.413,
+   "lng": -40.904
+  },
+  {
+   "name": "Travessa Dezessete de Agosto",
+   "postal_code": "62390-000",
+   "district": "230423650",
+   "lat": -4.379,
+   "lng": -40.83
+  },
+  {
+   "name": "Travessa Francisco Otaviano",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.357,
+   "lng": -40.863
+  },
+  {
+   "name": "Travessa Joana Batista",
+   "postal_code": "62390-000",
+   "district": "230423650"
+  },
+  {
+   "name": "Travessa José Agemiro",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.338,
+   "lng": -40.944
+  },
+  {
+   "name": "Travessa José Belo",
+   "postal_code": "62390-000",
+   "district": "230423620",
+   "lat": -4.355,
+   "lng": -40.863
+  },
+  {
+   "name": "Travessa José de Olinda",
+   "postal_code": "62390-000",
+   "district": "230423620"
+  },
+  {
+   "name": "Travessa Manoel Sotero",
+   "postal_code": "62390-000",
+   "district": "230423610"
+  },
+  {
+   "name": "Travessa Maria Luzia",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.341,
+   "lng": -40.945
+  },
+  {
+   "name": "Travessa Neuda",
+   "postal_code": "62390-000",
+   "district": "230423620"
+  },
+  {
+   "name": "Travessa Pico do Angelim",
+   "postal_code": "62390-000",
+   "district": "230423635"
+  },
+  {
+   "name": "Travessa Projetada 02",
+   "postal_code": "62390-000",
+   "district": "230423640",
+   "lat": -4.381,
+   "lng": -41.064
+  },
+  {
+   "name": "Travessa Rosa Maria de Morais",
+   "postal_code": "62390-000",
+   "district": "230423610",
+   "lat": -4.341,
+   "lng": -40.947
+  },
+  {
+   "name": "Travessa Sabina",
+   "postal_code": "62390-000",
+   "locality": "Centro",
+   "lat": -4.421,
+   "lng": -40.91
+  },
+  {
+   "name": "Travessa São Francisco",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  },
+  {
+   "name": "Travessa São João",
+   "postal_code": "62390-000",
+   "locality": "Centro"
+  }
+ ]
+}

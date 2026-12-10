@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { AddressSuggestion } from './api'
-import { applySuggestion, canPick, confirmMarker, emptyAddressForm, formPrecision, keepProvenance, precisionLabel } from './addressPick'
+import { applySuggestion, canPick, confirmMarker, emptyAddressForm, formPrecision, initialMarker, keepProvenance, precisionLabel } from './addressPick'
 
 const street: AddressSuggestion = {
   kind: 'street', ref: 'street:1', label: 'Rua das Flores, Jardim, Cidade, SP',
@@ -75,5 +75,13 @@ describe('marcador manual da porta', () => {
     const f = confirmMarker({ ...emptyAddressForm(), street: 'Sítio Tal', city: 'Croatá', state: 'CE' }, -4.41, -40.91)
     expect(keepProvenance(f, null)).toEqual(f)
     expect(formPrecision(f, null)).toBe('point')
+  })
+})
+
+describe('initialMarker', () => {
+  it('ponto aproximado da rua não abre já marcado como porta', () => {
+    expect(initialMarker(-4.4, -40.9, false)).toBeNull()
+    expect(initialMarker(-4.4, -40.9, true)).toEqual({ lat: -4.4, lng: -40.9 })
+    expect(initialMarker(null, null, true)).toBeNull()
   })
 })

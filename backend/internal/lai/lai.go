@@ -51,6 +51,7 @@ type Suggestion struct {
 	Strength   string   `json:"strength"`    // strong | weak
 	MatchedVia string   `json:"matched_via"` // apelido que casou, se houver
 	score      float64
+	sim        float64
 }
 
 // Query é uma busca já validada.
@@ -101,11 +102,13 @@ func Search(ctx context.Context, tx pgx.Tx, q Query) ([]Suggestion, error) {
 		}
 		out = append(out, s...)
 	}
-	// Mais parecido primeiro; no empate, correção do estabelecimento > rua > localidade.
+	// score = as palavras da busca estão no nome; sim = os textos inteiros se parecem. A soma evita
+	// que "são roque" traga dez "Estrada ... São Roque" antes do distrito São Roque.
+	// No empate: correção do estabelecimento > rua > localidade.
 	rank := map[string]int{"correction": 0, "street": 1, "locality": 2}
 	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].score != out[j].score {
-			return out[i].score > out[j].score
+		if a, b := out[i].score+out[i].sim, out[j].score+out[j].sim; a != b {
+			return a > b
 		}
 		return rank[out[i].Kind] < rank[out[j].Kind]
 	})
@@ -129,7 +132,7 @@ func collect(rows pgx.Rows, build func(s *Suggestion)) ([]Suggestion, error) {
 	for rows.Next() {
 		var s Suggestion
 		if err := rows.Scan(&s.Ref, &s.Street, &s.District, &s.City, &s.State, &s.PostalCode,
-			&s.Lat, &s.Lng, &s.score, &s.MatchedVia); err != nil {
+			&s.Lat, &s.Lng, &s.score, &s.sim, &s.MatchedVia); err != nil {
 			return nil, apperr.FromDB(err)
 		}
 		build(&s)
@@ -142,23 +145,23 @@ func searchStreets(ctx context.Context, tx pgx.Tx, text string, city any) ([]Sug
 	rows, err := tx.Query(ctx, `
 		WITH q AS (SELECT app.lai_norm($1) AS n),
 		hit AS (
-		  SELECT s.id, greatest(public.word_similarity(q.n, s.name_norm), public.word_similarity(s.name_norm, q.n)) AS sc, '' AS via
+		  SELECT s.id, greatest(public.word_similarity(q.n, s.name_norm), public.word_similarity(s.name_norm, q.n)) AS sc, public.similarity(q.n, s.name_norm) AS sim, '' AS via
 		    FROM app.lai_streets s, q
 		   WHERE q.n OPERATOR(public.<%) s.name_norm OR s.name_norm OPERATOR(public.<%) q.n OR s.name_norm LIKE q.n || '%'
 		  UNION ALL
-		  SELECT a.street_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), a.alias
+		  SELECT a.street_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), public.similarity(q.n, a.alias_norm), a.alias
 		    FROM app.lai_aliases a, q
 		   WHERE a.street_id IS NOT NULL AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm OPERATOR(public.<%) q.n OR a.alias_norm LIKE q.n || '%')
 		),
-		best AS (SELECT DISTINCT ON (id) id, sc, via FROM hit ORDER BY id, sc DESC)
+		best AS (SELECT DISTINCT ON (id) id, sc, sim, via FROM hit ORDER BY id, sc + sim DESC)
 		SELECT 'street:' || s.id, s.name, coalesce(d.name, ''), c.name, c.state_code, s.postal_code,
-		       `+point("s.center")+`, b.sc, b.via
+		       `+point("s.center")+`, b.sc, b.sim, b.via
 		  FROM best b
 		  JOIN app.lai_streets s ON s.id = b.id
 		  JOIN app.lai_localities c ON c.id = s.city_id
 		  LEFT JOIN app.lai_localities d ON d.id = s.district_id
 		 WHERE ($2::uuid IS NULL OR s.city_id = $2::uuid)
-		 ORDER BY b.sc DESC, s.name
+		 ORDER BY b.sc + b.sim DESC, s.name
 		 LIMIT 20`, text, city)
 	if err != nil {
 		return nil, apperr.FromDB(err)
@@ -173,24 +176,24 @@ func searchLocalities(ctx context.Context, tx pgx.Tx, text string, city any) ([]
 	rows, err := tx.Query(ctx, `
 		WITH q AS (SELECT app.lai_norm($1) AS n),
 		hit AS (
-		  SELECT l.id, greatest(public.word_similarity(q.n, l.name_norm), public.word_similarity(l.name_norm, q.n)) AS sc, '' AS via
+		  SELECT l.id, greatest(public.word_similarity(q.n, l.name_norm), public.word_similarity(l.name_norm, q.n)) AS sc, public.similarity(q.n, l.name_norm) AS sim, '' AS via
 		    FROM app.lai_localities l, q
 		   WHERE l.kind IN ('district','community','rural_locality')
 		     AND (q.n OPERATOR(public.<%) l.name_norm OR l.name_norm OPERATOR(public.<%) q.n OR l.name_norm LIKE q.n || '%')
 		  UNION ALL
-		  SELECT a.locality_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), a.alias
+		  SELECT a.locality_id, greatest(public.word_similarity(q.n, a.alias_norm), public.word_similarity(a.alias_norm, q.n)), public.similarity(q.n, a.alias_norm), a.alias
 		    FROM app.lai_aliases a JOIN app.lai_localities l ON l.id = a.locality_id, q
 		   WHERE l.kind IN ('district','community','rural_locality')
 		     AND (q.n OPERATOR(public.<%) a.alias_norm OR a.alias_norm OPERATOR(public.<%) q.n OR a.alias_norm LIKE q.n || '%')
 		),
-		best AS (SELECT DISTINCT ON (id) id, sc, via FROM hit ORDER BY id, sc DESC)
+		best AS (SELECT DISTINCT ON (id) id, sc, sim, via FROM hit ORDER BY id, sc + sim DESC)
 		SELECT 'locality:' || l.id, '', l.name, c.name, coalesce(nullif(l.state_code, ''), c.state_code), '',
-		       `+point("l.center")+`, b.sc, b.via
+		       `+point("l.center")+`, b.sc, b.sim, b.via
 		  FROM best b
 		  JOIN app.lai_localities l ON l.id = b.id
 		  JOIN app.lai_localities c ON c.id = l.parent_id AND c.kind = 'city'
 		 WHERE ($2::uuid IS NULL OR c.id = $2::uuid)
-		 ORDER BY b.sc DESC, l.name
+		 ORDER BY b.sc + b.sim DESC, l.name
 		 LIMIT 20`, text, city)
 	if err != nil {
 		return nil, apperr.FromDB(err)
@@ -207,7 +210,8 @@ func searchCorrections(ctx context.Context, tx pgx.Tx, text string, city any) ([
 		WITH q AS (SELECT app.lai_norm($1) AS n)
 		SELECT 'correction:' || k.id, coalesce(s.name, ''), coalesce(d.name, ''), c.name, c.state_code,
 		       coalesce(s.postal_code, ''), `+point("k.location")+`,
-		       greatest(public.word_similarity(q.n, k.text_norm), public.word_similarity(k.text_norm, q.n)), k.text
+		       greatest(public.word_similarity(q.n, k.text_norm), public.word_similarity(k.text_norm, q.n)) AS sc,
+		       public.similarity(q.n, k.text_norm) AS sim, k.text
 		  FROM app.lai_corrections k
 		  CROSS JOIN q
 		  LEFT JOIN app.lai_streets s ON s.id = k.street_id
@@ -216,13 +220,14 @@ func searchCorrections(ctx context.Context, tx pgx.Tx, text string, city any) ([
 		 WHERE k.retired_at IS NULL
 		   AND (q.n OPERATOR(public.<%) k.text_norm OR k.text_norm OPERATOR(public.<%) q.n OR k.text_norm LIKE q.n || '%')
 		   AND ($2::uuid IS NULL OR c.id = $2::uuid)
-		 ORDER BY 9 DESC
+		 ORDER BY 9 DESC, 10 DESC
 		 LIMIT 20`, text, city)
 	if err != nil {
 		return nil, apperr.FromDB(err)
 	}
 	return collect(rows, func(s *Suggestion) {
 		s.Kind, s.Source, s.Precision = "correction", "correction", PrecisionPoint
+		s.sim = 1 // com a mesma nota, a correção da loja continua vindo primeiro
 		s.Label = s.MatchedVia + " — " + joinLabel(s.Street, s.District, s.City, s.State)
 	})
 }

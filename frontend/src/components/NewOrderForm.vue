@@ -239,7 +239,7 @@ async function run(fn: () => Promise<void>) {
           <button v-else-if="!markerOpen" class="btn" type="button" @click="markerOpen = true">
             {{ newAddress.location_confirmed ? 'Mudar a porta no mapa' : 'Marcar a porta no mapa' }}
           </button>
-          <MarkerPicker v-else :lat="newAddress.lat" :lng="newAddress.lng" @confirm="onMarker" @cancel="markerOpen = false" />
+          <MarkerPicker v-else :lat="newAddress.lat" :lng="newAddress.lng" :confirmed="newAddress.location_confirmed" @confirm="onMarker" @cancel="markerOpen = false" />
         </div>
         <button class="btn" type="button" :disabled="busy" @click="createAddress">Salvar endereço</button>
       </div>
