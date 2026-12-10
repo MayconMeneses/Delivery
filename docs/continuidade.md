@@ -141,8 +141,11 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Revisão dos pontos da porta: "Ver no mapa" mostra o ponto do entregador (com o círculo de precisão do GPS) e a localização atual; sem chave, continua o link externo.
 - Produção: a política de segurança de conteúdo (CSP) do site do painel precisa liberar `https://maps.geoapify.com` para imagens (o site do painel ainda não tem CSP própria; entra no M7).
 - Verificações: 52 testes de frontend PASS (novos: configuração do mapa e marcador); checagem de tipos e build ok. Navegador (localhost): sem chave aparece o aviso e o botão some; com chave **falsa** de teste o Leaflet abriu com a atribuição, o clique marcou o ponto, confirmar e salvar gravou `manual|point|confirmed_manual` com a coordenada clicada (conferido no banco); em 375 px sem rolagem horizontal e o botão de teclado funciona.
-- NOT_RUN: com chave real da Geoapify (o dono ainda não criou); mapa na revisão de pontos no navegador (não havia ponto pendente; coberto só por checagem de tipos); leitor de tela.
-- Observação: com a chave falsa as imagens do mapa apareceram mesmo assim; não foi possível ver o código de resposta (imagens de outro site). POSSÍVEL que a Geoapify sirva imagens sem validar a chave em alguns casos; conferir com a chave real.
+- NOT_RUN: mapa na revisão de pontos no navegador (não havia ponto pendente; coberto só por checagem de tipos); leitor de tela.
+- **Chave real (2026-12-10): PASS no localhost.** Mapa de Croatá carregado, porta marcada e confirmada na tela; endereço gravado com `precision=point` e `quality=confirmed_manual`.
+- Chave falsa, explicada: algumas imagens (ex.: Brasil inteiro) respondem 200 até sem chave, PROVÁVEL cache; em zoom alto, chave real = 200 e falsa ou ausente = 401. Ver o mapa aberto **não prova** que a chave vale: testar em zoom 17+.
+- Restrição por endereço (`http://localhost:5173/`): Referer de outro site = 401, mas pedido **sem Referer = 200**. Reduz o uso indevido, não impede; acompanhar o consumo no painel. No M7, incluir o domínio real.
+- `vite.config.ts`: porta 8080 ocupada por outro programa? `DELIVERY_API_URL` em `frontend/.env.development.local` (fora do Git) aponta para outra porta da API.
 
 ### Decisões pedidas ao dono
 - **D-02, região inicial:** resolvida (Croatá-CE).
@@ -167,7 +170,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-1. Dono: criar conta na Geoapify, gerar a chave restrita ao domínio e colocá-la em `frontend/.env.local` (modelo em `frontend/.env.example`); autorizar (ou não) a importação de ruas do CNEFE para Croatá.
+1. Dono: autorizar (ou não) a importação de ruas do CNEFE para Croatá.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
 4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
