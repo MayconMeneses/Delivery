@@ -31,6 +31,7 @@ import (
 	"github.com/delivery/backend/internal/lai"
 	"github.com/delivery/backend/internal/platform/apperr"
 	"github.com/delivery/backend/internal/platform/ids"
+	"github.com/delivery/backend/internal/routing"
 )
 
 const maxBody = 1 << 20 // 1 MiB
@@ -46,6 +47,8 @@ type Config struct {
 	Logger         *slog.Logger
 	// Geocoder é o provedor externo de endereços; nil = nenhum configurado (decisão D-03).
 	Geocoder lai.Provider
+	// Planner calcula rotas; nil = padrão (estimativa em linha reta, sem rede).
+	Planner *routing.Planner
 }
 
 type server struct{ cfg Config }
@@ -57,6 +60,9 @@ func New(cfg Config) http.Handler {
 	}
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
+	}
+	if cfg.Planner == nil {
+		cfg.Planner = routing.NewPlanner()
 	}
 	s := &server{cfg: cfg}
 	mux := http.NewServeMux()

@@ -24,7 +24,7 @@ Os testes aplicam as migrations no banco `delivery_test` com o papel `delivery_m
 backend/            Go (monólito modular)
   cmd/migrate       aplica migrations
   migrations/       SQL versionado (goose), embutido no binário
-  internal/         tenancy, access, customers, orders, couriers, deliveries, audit, idempotency
+  internal/         tenancy, access, customers, orders, couriers, deliveries, routing, audit, idempotency
 deploy/             docker-compose de desenvolvimento (PostGIS)
 docs/               diagnóstico, continuidade
 ```

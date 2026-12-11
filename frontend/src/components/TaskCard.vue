@@ -55,6 +55,7 @@ function fail() {
 <template>
   <article class="card task" :aria-busy="busy" :aria-label="`Entrega ${shortId(d.order_id)}, ${task.customer_name}`">
     <header class="row">
+      <strong v-if="task.stop_position" class="stop">Parada {{ task.stop_position }}</strong>
       <strong>{{ shortId(d.order_id) }}</strong>
       <span class="badge">{{ label(deliveryStatus, d.status) }}</span>
     </header>

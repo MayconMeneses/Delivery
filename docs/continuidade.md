@@ -1,7 +1,7 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b, 2c e 3a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana, retenção de 180 dias, medição da qualidade, mapa Geoapify com marcador manual). Falta a chave da Geoapify (dono) e o autocomplete externo (só se as métricas pedirem).
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b, 2c e 3a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana, retenção de 180 dias, medição da qualidade, mapa Geoapify com marcador manual, ruas de Croatá). Falta só o autocomplete externo (se as métricas pedirem). **M3 (roteirização) em desenvolvimento:** parte 1 feita (proposta de rotas com aplicação manual).
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
 - **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
@@ -163,6 +163,17 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Verificações: testes de backend PASS (3 repetições); frontend 53 testes, tipos e build ok; navegador: busca, preenchimento, mapa e gravação ok.
 - Limites: dados de 2022; nomes sem acento na fonte (só os certos foram acentuados); grafias duplicadas do IBGE (ex.: Luis/Luiz de Pinho) mantidas; dicionário de campos (XLS) baixado mas não lido (sem leitor instalado). Conferência dos nomes por quem conhece a cidade: NOT_RUN.
 
+## Feito em 2026-12-10 (M3, parte 1: proposta de rotas)
+- **Fluxo:** calcular gera uma proposta que não altera nada; só "Aplicar" (humano) atribui as entregas, tudo ou nada. Se a operação mudou no meio (pedido, entregador, ponto de saída, entrega nova), a aplicação é recusada (409) e nada é gravado.
+- **Código:** `backend/migrations/00007_routing.sql`, `internal/routing`, `httpapi/routing.go`; tela `RoutePlanner.vue`; o entregador vê "Parada N" na ordem da rota.
+- **Regras:** só pedido pronto e com ponto no mapa; só entregador disponível e sem entrega coletada; entrega já atribuída não troca de entregador. Quem fica de fora aparece com o motivo.
+- **Provisório (D-04 aberta):** 5 paradas por entregador (1 a 20), 180 s por parada, penalidade de 300 s por entregador usado.
+- **Limite importante:** distâncias e horários são **estimativas em linha reta** (fator 1,4), avisadas na tela; não seguem as ruas. O motor é uma heurística própria em Go, atrás de interfaces (`Solver`, `MatrixProvider`), para trocar depois por OR-Tools e distâncias reais.
+- **Medido:** contra o ótimo por força bruta (30 casos de 7 entregas), pior caso 7,8% acima; 200 entregas e 50 entregadores em 1,9 s (orçamento 2 s, máquina de desenvolvimento).
+- **Banco de desenvolvimento:** sob carga, a checagem de saúde do contêiner derrubava o Postgres (causa provável: ele era o PID 1 e herdava o `pg_isready` expirado). Corrigido com `init: true` e checagem mais folgada; testes falhavam por isso, não pelo código.
+- **Defeitos propositais em `apply.go`:** os testes pegam a remoção das checagens de ponto de saída, entregas do entregador e estrutura. Remover uma a uma as de pedido, entregador, entrega ou "já aplicada" não é pego sozinho: outra camada ainda pode barrar; não foi provado caso a caso.
+- **Navegador:** ponto de saída, cálculo, conflito, aplicação e ordem no entregador conferidos, no computador e em 375 px, com o usuário dono e um entregador.
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -179,6 +190,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
+0. M3, parte 2: motor OR-Tools (serviço Python; o download de ~30 MB por plataforma precisa da autorização do dono) e, como decisão separada, um provedor de distâncias reais por rua. Depois: replanejamento e política de congelamento.
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).

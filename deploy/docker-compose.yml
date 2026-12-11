@@ -3,6 +3,9 @@ services:
   db:
     image: postgis/postgis:17-3.5
     container_name: delivery-db
+    # Sem isto o Postgres é o PID 1 e herda o pg_isready que estoura o prazo; ao vê-lo sair
+    # com código 2, acha que um processo seu quebrou e derruba todas as conexões.
+    init: true
     environment:
       POSTGRES_USER: delivery_admin
       POSTGRES_PASSWORD: dev_admin_pw
@@ -14,9 +17,9 @@ services:
       - delivery-pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U delivery_admin -d delivery"]
-      interval: 3s
-      timeout: 3s
-      retries: 30
+      interval: 10s
+      timeout: 10s
+      retries: 10
 
 volumes:
   delivery-pgdata:
