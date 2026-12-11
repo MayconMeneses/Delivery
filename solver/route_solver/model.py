@@ -94,7 +94,9 @@ def solve(p: Problem) -> dict:
         out["unallocated"] = [{"delivery_id": j.id, "reason": "not_calculated"} for j in p.jobs]
     else:
         _extract(p, manager, routing, found, out)
-    out["metrics"]["elapsed_ms"] = int((time.monotonic() - started) * 1000)
+    elapsed = int((time.monotonic() - started) * 1000)
+    # A busca local só para pelo tempo; "atingiu o limite" não quer dizer que faltou solução.
+    out["metrics"] = {"elapsed_ms": elapsed, "time_limit_hit": elapsed >= limit_ms(p)}
     return out
 
 
