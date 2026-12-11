@@ -199,7 +199,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. Decisão separada do dono: provedor de distâncias reais por rua (hoje, linha reta).
+0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. Decisão separada do dono (**D-05**): distâncias reais por rua; dossiê em `docs/d05-distancias-por-rua.md`, recomendação OSRM próprio (hoje, linha reta).
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
