@@ -1,7 +1,7 @@
 # Registro de continuidade
 
 - **Objetivo:** plataforma SaaS multi-tenant de gestão operacional de delivery (diretriz: `prompt_mestre_delivery_v3.md`).
-- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b, 2c e 3a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana, retenção de 180 dias, medição da qualidade, mapa Geoapify com marcador manual, ruas de Croatá). Falta só o autocomplete externo (se as métricas pedirem). **M3 (roteirização) em desenvolvimento:** parte 1 feita (proposta de rotas com aplicação manual).
+- **Marco atual:** M1 **aceito pelo dono em 2026-12-06**. **M2 (geointeligência) em desenvolvimento:** partes 1, 1b, 2a, 2b, 2c e 3a feitas (base local de endereços, busca, correções privadas, proveniência, base oficial de Croatá-CE, ponto da porta salvo pelo entregador com revisão humana, retenção de 180 dias, medição da qualidade, mapa Geoapify com marcador manual, ruas de Croatá). Falta só o autocomplete externo (se as métricas pedirem). **M3 (roteirização) em desenvolvimento:** partes 1 (proposta de rotas com aplicação manual) e 2 (motor OR-Tools) feitas.
 - **Repositório:** pasta atual (OneDrive desativado; os projetos ficam aqui sempre). Git em `main`; remoto `origin` = `github.com/MayconMeneses/Delivery` (público). Commits: M1, M2 parte 1, 1b e 2a, todos no remoto.
 - **Envio:** em 2026-12-07 o dono trocou o remoto para `github.com/MayconMeneses/Delivery` (conta já autenticada neste computador); `main` enviado e conferido com `git ls-remote`. O repositório antigo `mayconprogramacao1-cmd/Delivery` ficou vazio, com convite pendente para MayconMeneses.
 - **Autorizações:** desenvolver conforme a diretriz. Desde 2026-12-07 o dono autoriza commit e envio ao repositório acima ao fim de cada etapa, sem pedir, seguindo depois para a próxima fase. Downloads de arquivos, custos, provedores e acessos novos continuam pedindo decisão.
@@ -174,6 +174,15 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Defeitos propositais em `apply.go`:** os testes pegam a remoção das checagens de ponto de saída, entregas do entregador e estrutura. Remover uma a uma as de pedido, entregador, entrega ou "já aplicada" não é pego sozinho: outra camada ainda pode barrar; não foi provado caso a caso.
 - **Navegador:** ponto de saída, cálculo, conflito, aplicação e ordem no entregador conferidos, no computador e em 375 px, com o usuário dono e um entregador.
 
+## Feito em 2026-12-10 (M3, parte 2: motor OR-Tools)
+- **Autorizado pelo dono.** `solver/`: serviço Python interno com OR-Tools 9.15.6755 (Apache 2.0). Dependências fixas com hash em `solver/requirements.lock`; sem vulnerabilidade listada no PyPI nesta data. O ambiente (`solver/.venv`, ~236 MB) não é versionado.
+- **Nunca pior que antes:** a API roda o OR-Tools e a heurística própria ao mesmo tempo (`routing.BestOf`), valida e refaz as contas das duas e fica com a melhor. Motor fora do ar, lento ou com resposta errada: vale a heurística, com aviso no log.
+- **Segurança:** só escuta em 127.0.0.1, exige segredo compartilhado, recebe apenas ids opacos, limites e a matriz (nada de nome, telefone, endereço ou coordenada). Dois cálculos por vez; acima disso responde 503.
+- **Ligar:** `DELIVERY_SOLVER_URL` e `DELIVERY_SOLVER_TOKEN` na API. Sem eles, tudo funciona como antes.
+- **Medido (máquina de desenvolvimento, linha reta):** em 16 casos de 5 a 40 entregas, melhor em 11, igual em 5, pior em 0; custo somado 4% menor. No extremo (200 entregas, 50 entregadores, 2 s) prevaleceu a heurística: o OR-Tools não ajuda nesse tamanho com esse prazo (não investigado).
+- **Na aplicação:** plano feito pelo OR-Tools; com o serviço desligado, o plano saiu pela heurística.
+- **Falta:** imagem de contêiner do serviço (NOT_RUN; baixa uma imagem Python, pedir autorização) e reinício automático em produção (M6/M7).
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -190,7 +199,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. M3, parte 2: motor OR-Tools (serviço Python; o download de ~30 MB por plataforma precisa da autorização do dono) e, como decisão separada, um provedor de distâncias reais por rua. Depois: replanejamento e política de congelamento.
+0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. Decisão separada do dono: provedor de distâncias reais por rua (hoje, linha reta).
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).

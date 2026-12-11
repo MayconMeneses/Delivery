@@ -25,6 +25,7 @@ backend/            Go (monólito modular)
   cmd/migrate       aplica migrations
   migrations/       SQL versionado (goose), embutido no binário
   internal/         tenancy, access, customers, orders, couriers, deliveries, routing, audit, idempotency
+solver/             serviço interno de rotas (Python, OR-Tools)
 deploy/             docker-compose de desenvolvimento (PostGIS)
 docs/               diagnóstico, continuidade
 ```
@@ -39,6 +40,21 @@ go run ./cmd/api       # escuta em 127.0.0.1:8080; contrato em /api/v1/openapi.y
 ```
 
 Variáveis: `DELIVERY_ADDR`, `DELIVERY_COOKIE_SECURE=1` (obrigatório fora de localhost), `DELIVERY_COOKIE_NAME`, `DELIVERY_ALLOWED_ORIGINS`.
+
+## Motor de rotas (opcional)
+
+Sem ele, a API calcula rotas com a heurística própria. Python 3.13 ou 3.14:
+
+```powershell
+cd solver
+python -m venv .venv
+.venv\Scripts\python -m pip install --require-hashes --only-binary :all: -r requirements.lock
+.venv\Scripts\python -m unittest      # testes
+$env:DELIVERY_SOLVER_TOKEN="<segredo de 32+ caracteres>"
+.venv\Scripts\python -m route_solver  # 127.0.0.1:8091
+```
+
+Na API, defina `DELIVERY_SOLVER_URL=http://127.0.0.1:8091` e o mesmo `DELIVERY_SOLVER_TOKEN`.
 
 ## Ambiente de demonstração completo (API + telas)
 
