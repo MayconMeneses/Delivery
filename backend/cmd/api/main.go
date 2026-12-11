@@ -5,6 +5,8 @@
 //	DELIVERY_COOKIE_SECURE    "1" para cookie Secure (obrigatório fora de localhost)
 //	DELIVERY_COOKIE_NAME      padrão "session"; com Secure use "__Host-session"
 //	DELIVERY_ALLOWED_ORIGINS  origens do painel separadas por vírgula
+//	DELIVERY_SOLVER_URL       serviço interno de rotas (opcional; sem ele, usa a heurística própria)
+//	DELIVERY_SOLVER_TOKEN     segredo compartilhado com o serviço de rotas (32+ caracteres)
 package main
 
 import (
@@ -23,6 +25,7 @@ import (
 	"github.com/delivery/backend/api"
 	"github.com/delivery/backend/internal/auth"
 	"github.com/delivery/backend/internal/httpapi"
+	"github.com/delivery/backend/internal/routing"
 )
 
 func main() {
@@ -52,7 +55,18 @@ func main() {
 	}
 	defer pool.Close()
 
+	planner := routing.NewPlanner()
+	if base := os.Getenv("DELIVERY_SOLVER_URL"); base != "" {
+		remote, err := routing.NewRemote(base, os.Getenv("DELIVERY_SOLVER_TOKEN"))
+		if err != nil {
+			log.Error("motor de rotas", "err", err)
+			os.Exit(1)
+		}
+		planner.Solver = routing.BestOf{Primary: remote, Reference: routing.Heuristic{}, Log: log}
+	}
+
 	h := httpapi.New(httpapi.Config{
+		Planner:        planner,
 		Auth:           auth.New(pool),
 		CookieName:     os.Getenv("DELIVERY_COOKIE_NAME"),
 		CookieSecure:   os.Getenv("DELIVERY_COOKIE_SECURE") == "1",
