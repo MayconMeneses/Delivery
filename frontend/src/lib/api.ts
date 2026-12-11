@@ -114,6 +114,18 @@ export interface CourierTask {
   payment_status: string
   customer_name: string
   customer_phone: string
+  /** Ordem na rota vigente; null = fora de rota planejada. */
+  stop_position: number | null
+}
+
+export interface EstablishmentLocation { lat: number; lng: number; return_to_origin: boolean; version: number }
+export interface RoutePlan {
+  id: string
+  status: 'proposed' | 'failed' | 'applied'
+  solver_status: string
+  origin: { lat: number; lng: number }
+  routes: { courier_id: string; distance_m: number; duration_s: number; stops: { delivery_id: string; leg_m: number; arrival_s: number }[] }[]
+  unallocated: { delivery_id: string; reason: string }[]
 }
 
 export interface OrderItemInput { description: string; quantity: number; unit_price_cents: number }
@@ -215,6 +227,13 @@ export const api = {
   couriers: () => request<Courier[]>('GET', '/api/v1/couriers'),
   assign: (deliveryId: string, courier_id: string, expected_version: number, key: string) =>
     request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/assign`, { courier_id, expected_version }, key),
+
+  establishmentLocation: () => request<{ location: EstablishmentLocation | null }>('GET', '/api/v1/establishment/location'),
+  setEstablishmentLocation: (l: { lat: number; lng: number; return_to_origin: boolean; expected_version: number }) =>
+    request<{ location: EstablishmentLocation }>('PUT', '/api/v1/establishment/location', l),
+  createRoutePlan: (max_stops_per_courier: number, key: string) =>
+    request<RoutePlan>('POST', '/api/v1/route-plans', { max_stops_per_courier }, key),
+  applyRoutePlan: (id: string, key: string) => request<RoutePlan>('POST', `/api/v1/route-plans/${enc(id)}/apply`, undefined, key),
 
   myCourier: () => request<Courier>('GET', '/api/v1/courier/me'),
   setCourierStatus: (id: string, status: string, key: string) =>

@@ -21,6 +21,7 @@ tags:
   - name: orders
   - name: couriers
   - name: deliveries
+  - name: routes
   - name: system
 
 paths:
@@ -640,6 +641,80 @@ paths:
                     oneOf:
                       - { type: "null" }
                       - { $ref: "#/components/schemas/Address" }
+  /api/v1/establishment/location:
+    get:
+      tags: [routes]
+      summary: Ponto de saída do estabelecimento (null se ainda não marcado)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/EstablishmentLocation" } } }
+    put:
+      tags: [routes]
+      summary: Marca ou troca o ponto de saída (proprietário)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lat, lng, expected_version]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+                return_to_origin: { type: boolean }
+                expected_version: { type: integer, minimum: 0, description: 0 quando ainda não existe }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/EstablishmentLocation" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/route-plans:
+    post:
+      tags: [routes]
+      summary: Calcula uma proposta de rotas (não altera nenhuma entrega)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                max_stops_per_courier: { type: integer, minimum: 0, maximum: 20, description: 0 usa o padrão }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Proposta gravada
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoutePlan" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/route-plans/{id}:
+    get:
+      tags: [routes]
+      summary: Consulta uma proposta
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoutePlan" } } }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/route-plans/{id}/apply:
+    post:
+      tags: [routes]
+      summary: Aplica a proposta inteira; 409 se a operação mudou depois do cálculo
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Rotas vigentes
+          content: { application/json: { schema: { $ref: "#/components/schemas/RoutePlan" } } }
+        "409": { $ref: "#/components/responses/Problem" }
 
 components:
   securitySchemes:
@@ -1012,3 +1087,83 @@ components:
         payment_status: { type: string }
         customer_name: { type: string }
         customer_phone: { type: string }
+        stop_position: { type: [integer, "null"], minimum: 1, description: Ordem na rota vigente; null fora de rota }
+    EstablishmentLocation:
+      type: object
+      additionalProperties: false
+      required: [location]
+      properties:
+        location:
+          oneOf:
+            - { type: "null" }
+            - type: object
+              additionalProperties: false
+              required: [lat, lng, return_to_origin, version]
+              properties:
+                lat: { type: number }
+                lng: { type: number }
+                return_to_origin: { type: boolean }
+                version: { type: integer }
+    RoutePlan:
+      type: object
+      additionalProperties: false
+      required: [id, status, solver_status, engine, engine_version, estimate_method, origin, params, routes, unallocated, metrics, created_at, applied_at]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [proposed, failed, applied] }
+        solver_status: { type: string, enum: [feasible, partial, timeout_no_solution, invalid_solution, engine_failed, no_courier, nothing_to_plan] }
+        engine: { type: string }
+        engine_version: { type: string }
+        estimate_method: { type: string, description: straight_line_estimate é linha reta corrigida e não distância de rua; vazio se não houve cálculo }
+        origin:
+          type: object
+          required: [lat, lng]
+          properties: { lat: { type: number }, lng: { type: number } }
+        params:
+          type: object
+          additionalProperties: false
+          properties:
+            max_stops_per_courier: { type: integer }
+            service_s: { type: integer }
+            courier_use_s: { type: integer }
+            return_to_origin: { type: boolean }
+            budget_ms: { type: integer }
+        routes:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courier_id, stops, distance_m, duration_s]
+            properties:
+              courier_id: { type: string, format: uuid }
+              distance_m: { type: integer, description: Metros }
+              duration_s: { type: integer, description: Segundos }
+              stops:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [delivery_id, leg_m, arrival_s]
+                  properties:
+                    delivery_id: { type: string, format: uuid }
+                    leg_m: { type: integer, description: Metros desde a parada anterior }
+                    arrival_s: { type: integer, description: Segundos desde a saída }
+        unallocated:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [delivery_id, reason]
+            properties:
+              delivery_id: { type: string, format: uuid }
+              reason: { type: string, enum: [no_location, not_ready, courier_unavailable, courier_on_route, no_courier, no_capacity, no_path, not_calculated] }
+        metrics:
+          type: object
+          additionalProperties: false
+          properties:
+            cost: { type: integer }
+            baseline_cost: { type: integer }
+            elapsed_ms: { type: integer }
+            time_limit_hit: { type: boolean }
+        created_at: { type: string, format: date-time }
+        applied_at: { type: [string, "null"], format: date-time }

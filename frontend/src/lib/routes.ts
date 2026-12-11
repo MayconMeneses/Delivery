@@ -1,0 +1,35 @@
+// Textos e contas da tela de rotas (o cálculo em si é do servidor).
+import type { RoutePlan } from './api'
+
+export const unallocatedReason: Record<string, string> = {
+  no_location: 'endereço sem ponto no mapa',
+  not_ready: 'pedido ainda não está pronto',
+  courier_unavailable: 'o entregador atribuído não está disponível',
+  courier_on_route: 'o entregador já saiu para outra entrega',
+  no_courier: 'nenhum entregador disponível',
+  no_capacity: 'os entregadores já estão no limite de paradas',
+  no_path: 'nenhum caminho encontrado até o endereço',
+  not_calculated: 'o cálculo não terminou',
+}
+
+/** Mensagem quando não há rota para aplicar; vazio se a proposta tem rotas. */
+export function planMessage(p: RoutePlan): string {
+  if (p.routes.length) return ''
+  switch (p.solver_status) {
+    case 'nothing_to_plan': return 'Nenhum pedido pronto para montar rota agora.'
+    case 'no_courier': return 'Nenhum entregador disponível agora. Peça para alguém ficar disponível e calcule de novo.'
+    case 'timeout_no_solution': return 'O cálculo não terminou a tempo. Tente de novo ou atribua as entregas à mão.'
+    case 'partial': return 'Nenhuma entrega coube nas rotas. Veja o motivo de cada uma abaixo.'
+    default: return 'O cálculo falhou. Atribua as entregas à mão por enquanto.'
+  }
+}
+
+export function formatDistance(m: number): string {
+  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`
+}
+
+/** Arredonda para cima: prometer menos tempo do que o estimado é pior. */
+export function formatMinutes(s: number): string {
+  const min = Math.ceil(s / 60)
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`
+}

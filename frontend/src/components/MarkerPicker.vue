@@ -6,7 +6,8 @@ import MapView, { type MapPoint } from './MapView.vue'
 import { initialMarker } from '../lib/addressPick'
 import { POINT_ZOOM, defaultView, mapKey, roundCoord, validLatLng, type MapView as View } from '../lib/mapConfig'
 
-const props = defineProps<{ lat: number | null; lng: number | null; confirmed: boolean }>()
+const props = withDefaults(defineProps<{ lat: number | null; lng: number | null; confirmed: boolean; target?: string }>(),
+  { target: 'porta do cliente' })
 const emit = defineEmits<{ confirm: [lat: number, lng: number]; cancel: [] }>()
 
 const start: View = validLatLng(props.lat, props.lng)
@@ -25,16 +26,16 @@ function useCenter() {
   if (c) place(c.lat, c.lng)
 }
 const points = computed<MapPoint[]>(() => point.value
-  ? [{ ...point.value, kind: 'picked', label: 'Porta marcada' }]
+  ? [{ ...point.value, kind: 'picked', label: 'Ponto marcado' }]
   : [])
 </script>
 
 <template>
   <div class="stack picker">
     <p class="muted">
-      Toque no mapa exatamente na porta do cliente. Sem mouse: mova o mapa com as setas e use "Marcar o centro do mapa".
+      Toque no mapa exatamente na {{ target }}. Sem mouse: mova o mapa com as setas e use "Marcar o centro do mapa".
     </p>
-    <MapView ref="mapRef" :points="points" :view="start" editable label="Mapa para marcar a porta do cliente" @pick="place" />
+    <MapView ref="mapRef" :points="points" :view="start" editable :label="'Mapa para marcar a ' + target" @pick="place" />
     <p v-if="point" class="muted" role="status">Ponto escolhido: {{ point.lat.toFixed(6) }}, {{ point.lng.toFixed(6) }}</p>
     <div class="row actions">
       <button v-if="hasMap" class="btn" type="button" @click="useCenter">Marcar o centro do mapa</button>

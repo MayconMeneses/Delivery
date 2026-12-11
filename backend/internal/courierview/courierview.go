@@ -5,12 +5,14 @@ package courierview
 
 import (
 	"context"
+	"sort"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/delivery/backend/internal/customers"
 	"github.com/delivery/backend/internal/deliveries"
 	"github.com/delivery/backend/internal/orders"
+	"github.com/delivery/backend/internal/routing"
 )
 
 type Task struct {
@@ -22,11 +24,17 @@ type Task struct {
 	PaymentStatus string                 `json:"payment_status"`
 	CustomerName  string                 `json:"customer_name"`
 	CustomerPhone string                 `json:"customer_phone"`
+	// StopPosition é a ordem na rota vigente; nil = fora de rota planejada.
+	StopPosition *int `json:"stop_position"`
 }
 
 // Tasks devolve as entregas em andamento do entregador vinculado ao usuário.
 func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 	ds, err := deliveries.ListForCourierUser(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	positions, err := routing.StopPositions(ctx, tx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +48,21 @@ func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 		if err != nil {
 			return nil, err
 		}
+		var stop *int
+		if pos, ok := positions[d.ID]; ok {
+			stop = &pos
+		}
 		out = append(out, Task{
-			Delivery: d, OrderStatus: o.Status, Address: o.Address, TotalCents: o.TotalCents,
+			StopPosition: stop,
+			Delivery:     d, OrderStatus: o.Status, Address: o.Address, TotalCents: o.TotalCents,
 			PaymentMethod: o.PaymentMethod, PaymentStatus: o.PaymentStatus,
 			CustomerName: c.Name, CustomerPhone: c.Phone,
 		})
 	}
+	// Primeiro a sequência da rota; o que estiver fora dela vai para o fim.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i].StopPosition, out[j].StopPosition
+		return a != nil && (b == nil || *a < *b)
+	})
 	return out, nil
 }

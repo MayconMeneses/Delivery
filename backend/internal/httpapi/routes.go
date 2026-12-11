@@ -97,6 +97,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	s.orderRoutes(mux)
 	s.courierRoutes(mux)
 	s.deliveryRoutes(mux)
+	s.routingRoutes(mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

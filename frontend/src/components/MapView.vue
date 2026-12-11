@@ -15,7 +15,8 @@ export interface MapPoint {
   accuracyM?: number
 }
 
-const props = defineProps<{ points: MapPoint[]; view: MapView; editable?: boolean; label: string }>()
+// fit: ao abrir, enquadra todos os pontos (sem passar do zoom de `view`).
+const props = defineProps<{ points: MapPoint[]; view: MapView; editable?: boolean; fit?: boolean; label: string }>()
 const emit = defineEmits<{ pick: [lat: number, lng: number] }>()
 
 const el = ref<HTMLDivElement | null>(null)
@@ -60,6 +61,9 @@ onMounted(async () => {
       if (props.editable) emit('pick', e.latlng.lat, e.latlng.lng)
     })
     draw()
+    if (props.fit && props.points.length > 1) {
+      map.fitBounds(L.latLngBounds(props.points.map((p) => [p.lat, p.lng])), { padding: [30, 30], maxZoom: props.view.zoom })
+    }
   } catch (e) {
     failed.value = e instanceof Error ? e.message : 'falha ao abrir o mapa'
   }
