@@ -38,6 +38,7 @@
 - O painel mostra, em Rotas, quem ainda não confirmou.
 - Recalcular sem mudar a ordem das entregas abertas dele cria a revisão já confirmada: não há o que avisar.
 - Confirmar uma revisão já substituída dá 409; repetir a confirmação não muda a hora gravada.
+- Rota já cumprida (sem entrega aberta) não gera aviso nem aparece no painel.
 - **Nada é bloqueado** por falta de confirmação (opção 4 acima, decisão do dono).
 - O aviso só aparece quando a tela dele recarrega (a cada 20 s, com o app aberto). Não há notificação no celular com o app fechado: isso depende de notificações push, que ainda não existem.
 

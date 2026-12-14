@@ -204,7 +204,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Migração `00008_route_acknowledgement.sql`: `routes.acknowledged_at` (vazio = pendente). Aplicada também no banco de desenvolvimento.
 - API: `GET /api/v1/courier/route-notice`, `POST /api/v1/courier/routes/{id}/acknowledge`, `GET /api/v1/routes/active`.
 - Tela: faixa com "Entendi" para o entregador; aviso no painel de quem não confirmou. Nada é bloqueado.
-- **Verificado:** backend inteiro com banco, motor e OSRM reais (PASS); cenário HTTP cobre aviso, confirmação, repetição, rota de outro (404), revisão antiga (409) e rota sem mudança; mutações nas duas regras foram pegas. Frontend: tipos, 58 testes e build (PASS).
+- **Verificado:** backend inteiro com banco, motor e OSRM reais (PASS); cenário HTTP cobre aviso, confirmação, repetição, rota de outro (404), revisão antiga (409), rota sem mudança e rota cumprida (some do aviso e do painel); mutações nas três regras foram pegas. A lista de entregas não depende do aviso. Frontend: tipos, 58 testes e build (PASS).
 - **Não verificado:** na tela (NOT_RUN). Sem push no celular: o aviso só aparece com o app aberto.
 
 ## Decisões técnicas registradas

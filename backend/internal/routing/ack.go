@@ -35,6 +35,13 @@ type ActiveRoute struct {
 	AcknowledgedAt *time.Time `json:"acknowledged_at"`
 }
 
+// hasOpenStop: a rota r ainda tem entrega em aberto com o entregador. Rota já cumprida
+// continua "active" até a próxima, mas não tem mais o que avisar.
+const hasOpenStop = `EXISTS (SELECT 1 FROM app.route_stops s
+	JOIN app.deliveries d ON d.tenant_id = s.tenant_id AND d.id = s.delivery_id
+	WHERE s.tenant_id = r.tenant_id AND s.route_id = r.id AND d.courier_id = r.courier_id
+	  AND d.status IN ('assigned', 'picked_up', 'in_transit'))`
+
 // PendingNotice devolve a rota vigente ainda não confirmada pelo entregador do usuário, ou nil.
 func PendingNotice(ctx context.Context, tx pgx.Tx, userID string) (*Notice, error) {
 	var n Notice
@@ -42,7 +49,7 @@ func PendingNotice(ctx context.Context, tx pgx.Tx, userID string) (*Notice, erro
 		SELECT r.id, r.revision, r.created_at
 		  FROM app.couriers c
 		  JOIN app.routes r ON r.tenant_id = c.tenant_id AND r.courier_id = c.id AND r.status = 'active'
-		 WHERE c.user_id = $1 AND r.acknowledged_at IS NULL`, userID).Scan(&n.RouteID, &n.Revision, &n.CreatedAt)
+		 WHERE c.user_id = $1 AND r.acknowledged_at IS NULL AND `+hasOpenStop, userID).Scan(&n.RouteID, &n.Revision, &n.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -84,10 +91,10 @@ func Acknowledge(ctx context.Context, tx pgx.Tx, userID, routeID string) (Ack, e
 	return a, audit.Record(ctx, tx, userID, "route.acknowledged", "route", routeID, nil, a)
 }
 
-// ActiveRoutes lista a rota vigente de cada entregador, com a confirmação.
+// ActiveRoutes lista a rota vigente de cada entregador que ainda tem entrega aberta, com a confirmação.
 func ActiveRoutes(ctx context.Context, tx pgx.Tx) ([]ActiveRoute, error) {
-	rows, err := tx.Query(ctx, `SELECT courier_id, id, revision, created_at, acknowledged_at
-		FROM app.routes WHERE status = 'active' ORDER BY created_at`)
+	rows, err := tx.Query(ctx, `SELECT r.courier_id, r.id, r.revision, r.created_at, r.acknowledged_at
+		FROM app.routes r WHERE r.status = 'active' AND `+hasOpenStop+` ORDER BY r.created_at`)
 	if err != nil {
 		return nil, apperr.FromDB(err)
 	}

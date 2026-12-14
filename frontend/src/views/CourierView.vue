@@ -22,7 +22,7 @@ async function load() {
     const [t, c, n] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
       if (e instanceof ApiError && e.status === 404) return null
       throw e
-    }), api.routeNotice()])
+    }), api.routeNotice().catch(() => ({ pending: null }))]) // sem o aviso, as entregas continuam visíveis
     tasks.value = t
     courier.value = c
     routeNotice.value = n.pending
