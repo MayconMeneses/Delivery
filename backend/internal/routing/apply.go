@@ -133,22 +133,32 @@ func lockAndCheck(ctx context.Context, tx pgx.Tx, s stored) error {
 // insertRoute grava a nova revisão da rota: primeiro as paradas congeladas (a caminho),
 // sem trecho calculado, depois as planejadas.
 func insertRoute(ctx context.Context, tx pgx.Tx, planID string, r Route, frozen []Held) error {
+	stops := make([]Stop, 0, len(frozen)+len(r.Stops))
+	for _, f := range frozen {
+		stops = append(stops, Stop{DeliveryID: f.DeliveryID})
+	}
+	stops = append(stops, r.Stops...)
+	order := make([]string, len(stops))
+	for i, st := range stops {
+		order[i] = st.DeliveryID
+	}
+	same, err := unchanged(ctx, tx, r.CourierID, order)
+	if err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `UPDATE app.routes SET status = 'superseded', superseded_at = now()
 		WHERE courier_id = $1 AND status = 'active'`, r.CourierID); err != nil {
 		return apperr.FromDB(err)
 	}
 	var routeID string
 	if err := tx.QueryRow(ctx, `
-		INSERT INTO app.routes (plan_id, courier_id, revision, distance_m, duration_s)
-		SELECT $1::uuid, $2::uuid, coalesce(max(revision), 0) + 1, $3::bigint, $4::bigint FROM app.routes WHERE courier_id = $2::uuid
-		RETURNING id`, planID, r.CourierID, r.DistanceM, r.DurationS).Scan(&routeID); err != nil {
+		INSERT INTO app.routes (plan_id, courier_id, revision, distance_m, duration_s, acknowledged_at)
+		SELECT $1::uuid, $2::uuid, coalesce(max(revision), 0) + 1, $3::bigint, $4::bigint, CASE WHEN $5::boolean THEN now() END
+		  FROM app.routes WHERE courier_id = $2::uuid
+		RETURNING id`, planID, r.CourierID, r.DistanceM, r.DurationS, same).Scan(&routeID); err != nil {
 		return apperr.FromDB(err)
 	}
-	stops := make([]Stop, 0, len(frozen)+len(r.Stops))
-	for _, f := range frozen {
-		stops = append(stops, Stop{DeliveryID: f.DeliveryID})
-	}
-	for i, st := range append(stops, r.Stops...) {
+	for i, st := range stops {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO app.route_stops (route_id, position, delivery_id, leg_m, arrival_s) VALUES ($1, $2, $3, $4, $5)`,
 			routeID, i+1, st.DeliveryID, st.LegM, st.ArrivalS); err != nil {

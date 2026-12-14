@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutePlan } from './api'
-import { formatDistance, formatMinutes, planMessage, startLabel } from './routes'
+import { formatDistance, formatMinutes, noticeText, planMessage, startLabel } from './routes'
 
 const plan = (solver_status: string, routes: RoutePlan['routes'] = []) => ({ solver_status, routes }) as RoutePlan
 
 describe('rotas', () => {
+  it('aviso ao entregador diferencia rota nova de rota mudada', () => {
+    const at = '2026-12-14T15:07:00-03:00'
+    expect(noticeText({ route_id: 'r', revision: 1, created_at: at })).toMatch(/rota nova/)
+    expect(noticeText({ route_id: 'r', revision: 2, created_at: at })).toMatch(/mudou às \d{2}:\d{2}/)
+  })
+
   it('toda partida de quem está na rua tem texto e diz que é estimada', () => {
     for (const k of ['origin', 'in_execution', 'last_delivered'] satisfies NonNullable<RoutePlan['routes'][number]['start']>[]) {
       expect(startLabel[k]).toMatch(/estimado/)

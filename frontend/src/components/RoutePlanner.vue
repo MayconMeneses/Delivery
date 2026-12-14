@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Proposta de rotas: calcular não altera nada; só "Aplicar" atribui as entregas.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import MapView, { type MapPoint } from './MapView.vue'
 import MarkerPicker from './MarkerPicker.vue'
-import { api, ApiError, type BoardItem, type Courier, type EstablishmentLocation, type RoutePlan } from '../lib/api'
+import { api, ApiError, type ActiveRoute, type BoardItem, type Courier, type EstablishmentLocation, type RoutePlan } from '../lib/api'
 import { withIntent } from '../lib/intent'
-import { addressLine, shortId } from '../lib/format'
+import { addressLine, shortId, timeHM } from '../lib/format'
 import { formatDistance, formatMinutes, planMessage, startLabel, unallocatedReason } from '../lib/routes'
 import { mapKey, POINT_ZOOM } from '../lib/mapConfig'
 import { can } from '../lib/session'
@@ -22,6 +22,19 @@ const plan = ref<RoutePlan | null>(null)
 const busy = ref(false)
 const error = ref('')
 const hasMap = mapKey() !== ''
+
+// Quem ainda não confirmou a última mudança de rota. Recarrega junto com o painel.
+const active = ref<ActiveRoute[]>([])
+const activeError = ref(false)
+const waiting = computed(() => active.value.filter((a) => !a.acknowledged_at))
+watch(() => props.items, async () => {
+  try {
+    active.value = await api.activeRoutes()
+    activeError.value = false
+  } catch {
+    activeError.value = true
+  }
+}, { immediate: true })
 
 async function guard(run: () => Promise<void>) {
   busy.value = true
@@ -70,7 +83,7 @@ const apply = () => guard(async () => {
   }
   plan.value = null
   open.value = false
-  emit('applied', 'Rotas aplicadas. Os entregadores já veem a ordem das paradas.')
+  emit('applied', 'Rotas aplicadas. Cada entregador vê um aviso para confirmar a nova ordem.')
 })
 
 const message = computed(() => (plan.value ? planMessage(plan.value) : ''))
@@ -105,6 +118,10 @@ const points = computed<MapPoint[]>(() => {
       <h2 id="routes-title" class="grow">Rotas</h2>
       <button class="btn" type="button" :aria-expanded="open" @click="toggle">{{ open ? 'Fechar' : 'Planejar rotas' }}</button>
     </div>
+    <p v-for="a in waiting" :key="a.route_id" class="alert alert-warn">
+      {{ courierName(a.courier_id) }} ainda não confirmou a rota de {{ timeHM(new Date(a.created_at)) }}. Se ele já saiu, avise-o.
+    </p>
+    <p v-if="activeError" class="muted">Não foi possível ver as confirmações das rotas agora.</p>
 
     <template v-if="open">
       <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>

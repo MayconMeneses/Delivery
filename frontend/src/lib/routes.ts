@@ -1,5 +1,6 @@
 // Textos e contas da tela de rotas (o cálculo em si é do servidor).
-import type { RoutePlan } from './api'
+import type { RouteNotice, RoutePlan } from './api'
+import { timeHM } from './format'
 
 export const unallocatedReason: Record<string, string> = {
   no_location: 'endereço sem ponto no mapa',
@@ -17,6 +18,14 @@ export const startLabel: Record<string, string> = {
   origin: 'Já na rua. Horários contados a partir do estabelecimento (estimado).',
   in_execution: 'Já na rua. Horários contados a partir da entrega a caminho (estimado).',
   last_delivered: 'Já na rua. Horários contados a partir da última entrega concluída (estimado).',
+}
+
+/** Texto da faixa do entregador quando a rota é nova ou mudou. */
+export function noticeText(n: RouteNotice): string {
+  const at = timeHM(new Date(n.created_at))
+  return n.revision > 1
+    ? `Sua rota mudou às ${at}. Confira a nova ordem das entregas abaixo.`
+    : `Você tem uma rota nova (${at}). Confira a ordem das entregas abaixo.`
 }
 
 /** Mensagem quando não há rota para aplicar; vazio se a proposta tem rotas. */

@@ -715,6 +715,74 @@ paths:
           description: Rotas vigentes
           content: { application/json: { schema: { $ref: "#/components/schemas/RoutePlan" } } }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/routes/active:
+    get:
+      tags: [routes]
+      summary: Rota vigente de cada entregador e se ele já confirmou a última mudança
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [courier_id, route_id, revision, created_at, acknowledged_at]
+                  properties:
+                    courier_id: { type: string, format: uuid }
+                    route_id: { type: string, format: uuid }
+                    revision: { type: integer }
+                    created_at: { type: string, format: date-time }
+                    acknowledged_at: { type: [string, "null"], format: date-time, description: "null = o entregador ainda não confirmou" }
+  /api/v1/courier/route-notice:
+    get:
+      tags: [routes]
+      summary: Rota vigente do entregador logado que ele ainda não confirmou (null se nada pendente)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [pending]
+                properties:
+                  pending:
+                    oneOf:
+                      - type: "null"
+                      - type: object
+                        additionalProperties: false
+                        required: [route_id, revision, created_at]
+                        properties:
+                          route_id: { type: string, format: uuid }
+                          revision: { type: integer }
+                          created_at: { type: string, format: date-time }
+  /api/v1/courier/routes/{id}/acknowledge:
+    post:
+      tags: [routes]
+      summary: O entregador confirma que viu a nova ordem; repetir não muda a hora; 409 se já há rota mais nova
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Confirmada
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [route_id, revision, acknowledged_at]
+                properties:
+                  route_id: { type: string, format: uuid }
+                  revision: { type: integer }
+                  acknowledged_at: { type: string, format: date-time }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
 
 components:
   securitySchemes:
