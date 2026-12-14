@@ -21,5 +21,25 @@ services:
       timeout: 10s
       retries: 10
 
+  # Distâncias pelas ruas. Antes, preparar o mapa com deploy/osrm/preparar-mapa.ps1.
+  # Subir com: docker compose -f deploy/docker-compose.yml --profile rotas up -d
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+    container_name: delivery-osrm
+    profiles: [rotas]
+    # CH: o algoritmo do OSRM indicado para matrizes (distâncias de todos para todos).
+    command: osrm-routed --algorithm ch --max-table-size 210 --verbosity WARNING /data/mapa.osrm
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m # mapa de Croatá: ~40 MiB em uso
+    ports:
+      - "127.0.0.1:5001:5000" # só este computador: o serviço não tem autenticação
+    volumes:
+      - osrm-data:/data:ro
+
 volumes:
   delivery-pgdata:
+  osrm-data:
+    name: delivery-osrm-data

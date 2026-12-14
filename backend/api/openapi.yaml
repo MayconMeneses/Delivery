@@ -1114,7 +1114,7 @@ components:
         solver_status: { type: string, enum: [feasible, partial, timeout_no_solution, invalid_solution, engine_failed, no_courier, nothing_to_plan] }
         engine: { type: string }
         engine_version: { type: string }
-        estimate_method: { type: string, description: straight_line_estimate é linha reta corrigida e não distância de rua; vazio se não houve cálculo }
+        estimate_method: { type: string, description: "road_network segue as vias do mapa, sem trânsito; straight_line_estimate é linha reta corrigida; vazio se não houve cálculo" }
         origin:
           type: object
           required: [lat, lng]

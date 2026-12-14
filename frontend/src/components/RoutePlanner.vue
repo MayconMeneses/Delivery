@@ -130,7 +130,10 @@ const points = computed<MapPoint[]>(() => {
       <template v-if="plan">
         <p v-if="message" class="alert alert-warn" role="status">{{ message }}</p>
         <template v-else>
-          <p class="alert alert-warn" role="status">
+          <p v-if="plan.estimate_method === 'road_network'" class="muted" role="status">
+            Distâncias pelas ruas do mapa. Os horários são estimados, sem contar trânsito.
+          </p>
+          <p v-else class="alert alert-warn" role="status">
             Distâncias e horários são <strong>estimativas em linha reta</strong>, não seguem as ruas. Confira a ordem antes de aplicar.
           </p>
           <MapView v-if="hasMap" :points="points" :view="{ ...plan.origin, zoom: POINT_ZOOM }" fit label="Mapa da saída e das paradas" />

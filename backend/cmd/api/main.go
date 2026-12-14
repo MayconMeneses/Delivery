@@ -5,7 +5,8 @@
 //	DELIVERY_COOKIE_SECURE    "1" para cookie Secure (obrigatório fora de localhost)
 //	DELIVERY_COOKIE_NAME      padrão "session"; com Secure use "__Host-session"
 //	DELIVERY_ALLOWED_ORIGINS  origens do painel separadas por vírgula
-//	DELIVERY_SOLVER_URL       serviço interno de rotas (opcional; sem ele, usa a heurística própria)
+//	DELIVERY_OSRM_URL         OSRM interno (opcional; sem ele, distâncias estimadas em linha reta)
+//	DELIVERY_SOLVER_URL     serviço interno de rotas (opcional; sem ele, usa a heurística própria)
 //	DELIVERY_SOLVER_TOKEN     segredo compartilhado com o serviço de rotas (32+ caracteres)
 package main
 
@@ -63,6 +64,14 @@ func main() {
 			os.Exit(1)
 		}
 		planner.Solver = routing.BestOf{Primary: remote, Reference: routing.Heuristic{}, Log: log}
+	}
+	if base := os.Getenv("DELIVERY_OSRM_URL"); base != "" {
+		osrm, err := routing.NewOSRM(base)
+		if err != nil {
+			log.Error("distâncias pelas ruas", "err", err)
+			os.Exit(1)
+		}
+		planner.Matrix = routing.WithReserve{Primary: osrm, Reserve: routing.StraightLine{}, Log: log}
 	}
 
 	h := httpapi.New(httpapi.Config{
