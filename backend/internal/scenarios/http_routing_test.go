@@ -153,6 +153,34 @@ func TestHTTPRoutePlans(t *testing.T) {
 	if acks := activeRoutes(t, c); len(acks) != 1 || acks[0].Revision != 3 || acks[0].AcknowledgedAt == nil {
 		t.Fatalf("rota sem mudança pediu confirmação: %+v", acks)
 	}
+
+	// Rota cumprida: some do painel e não gera aviso, mesmo sem confirmação.
+	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE app.routes SET acknowledged_at = NULL WHERE status = 'active'`)
+		return err
+	})
+	pendingNotice(t, courier, 3)
+	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+		for _, id := range []string{second, f.order.DeliveryID} {
+			d, err := deliveries.Get(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if d.Status == deliveries.StatusPickedUp {
+				if d, err = deliveries.Depart(ctx, tx, f.courierUA, d.ID, d.Version); err != nil {
+					return err
+				}
+			}
+			if _, err = deliveries.Complete(ctx, tx, f.courierUA, d.ID, d.Version); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	pendingNotice(t, courier, 0)
+	if acks := activeRoutes(t, c); len(acks) != 0 {
+		t.Fatalf("rota cumprida continua no painel: %+v", acks)
+	}
 }
 
 // pendingNotice confere o aviso do entregador: revision 0 = nada pendente. Devolve o id da rota.
