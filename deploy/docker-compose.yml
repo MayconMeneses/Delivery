@@ -28,7 +28,7 @@ services:
     container_name: delivery-osrm
     profiles: [rotas]
     # CH: o algoritmo do OSRM indicado para matrizes (distâncias de todos para todos).
-    command: osrm-routed --algorithm ch --max-table-size 210 --verbosity WARNING /data/mapa.osrm
+    command: osrm-routed --algorithm ch --max-table-size 260 --verbosity WARNING /data/mapa.osrm
     init: true
     read_only: true
     cap_drop: [ALL]

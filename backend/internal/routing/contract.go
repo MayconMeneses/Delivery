@@ -10,7 +10,8 @@
 package routing
 
 // ContractVersion identifica o formato trocado com o motor de cálculo.
-const ContractVersion = "routing.v1"
+// v2: entregador em rota, com ponto de partida próprio na matriz.
+const ContractVersion = "routing.v2"
 
 // Situação do cálculo. "Inviável comprovado" não existe aqui de propósito: o motor
 // heurístico não prova inviabilidade, só informa o que não conseguiu alocar.
@@ -48,6 +49,7 @@ type Point struct {
 }
 
 // Job é uma entrega a encaixar. FixedCourierID: já atribuída, o motor não pode trocá-la.
+// Carried: já coletada, em poder do entregador (custódia); só muda de lugar na sequência.
 type Job struct {
 	DeliveryID      string `json:"delivery_id"`
 	OrderID         string `json:"order_id"`
@@ -56,17 +58,39 @@ type Job struct {
 	Location        Point  `json:"location"`
 	Priority        int64  `json:"priority"`
 	FixedCourierID  string `json:"fixed_courier_id"`
+	Carried         bool   `json:"carried"`
 }
+
+// Held é uma entrega em aberto com o entregador, na versão do retrato.
+type Held struct {
+	DeliveryID string `json:"delivery_id"`
+	Version    int32  `json:"version"`
+}
+
+// De onde a rota de quem já está na rua começa. Sem GPS (M4), a posição é estimada.
+const (
+	StartOrigin        = "origin"         // ainda no estabelecimento
+	StartInExecution   = "in_execution"   // indo para a entrega congelada
+	StartLastDelivered = "last_delivered" // na última entrega concluída
+)
 
 type Courier struct {
 	ID       string `json:"id"`
 	Profile  string `json:"profile"`
 	MaxStops int    `json:"max_stops"`
-	// OpenDeliveryIDs: entregas em aberto com ele no retrato (inclui as que não estão prontas).
-	OpenDeliveryIDs []string `json:"open_delivery_ids"`
+	// Open: entregas em aberto com ele no retrato (inclui as que não estão prontas).
+	Open []Held `json:"open"`
+	// OnRoute: já tem entrega coletada. Não recebe pedido novo (exigiria voltar para coletar).
+	OnRoute bool `json:"on_route"`
+	// StartNode: nó da matriz onde a rota começa (0 = origem); Start diz de onde veio.
+	StartNode int    `json:"start_node"`
+	Start     string `json:"start,omitempty"`
+	// Frozen: entregas a caminho (paradas em execução), na ordem de saída. Ficam à frente.
+	Frozen []Held `json:"frozen,omitempty"`
 }
 
-// Matrix: nó 0 é a origem; o nó i+1 é o job i. Não é necessariamente simétrica.
+// Matrix: nó 0 é a origem; o nó i+1 é o job i; depois, os pontos de partida de Problem.Starts.
+// Não é necessariamente simétrica.
 type Matrix struct {
 	Method    string               `json:"method"`
 	DistanceM [][]int64            `json:"distance_m,omitempty"` // metros
@@ -94,6 +118,7 @@ type Problem struct {
 	OriginVersion   int32         `json:"origin_version"`
 	Couriers        []Courier     `json:"couriers"`
 	Jobs            []Job         `json:"jobs"`
+	Starts          []Point       `json:"starts"`   // partidas estimadas: nó 1+len(Jobs)+k
 	Excluded        []Unallocated `json:"excluded"` // fora do cálculo, com motivo verificado
 	Matrix          Matrix        `json:"matrix"`
 	Params          Params        `json:"params"`
@@ -110,6 +135,9 @@ type Route struct {
 	Stops     []Stop `json:"stops"`
 	DistanceM int64  `json:"distance_m"`
 	DurationS int64  `json:"duration_s"`
+	// Só na visão (o motor não preenche): de onde a rota começa e o que segue congelado à frente.
+	Start  string   `json:"start,omitempty"`
+	Frozen []string `json:"frozen,omitempty"`
 }
 
 type Metrics struct {

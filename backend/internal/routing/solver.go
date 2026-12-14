@@ -39,7 +39,7 @@ func (s *search) best(job int) (courier, pos int, seqCost int64) {
 	courier = -1
 	var bestDelta int64
 	for c := range s.routes {
-		if f := s.p.Jobs[job].FixedCourierID; f != "" && f != s.p.Couriers[c].ID {
+		if !s.allowed(job, c) {
 			continue
 		}
 		if len(s.routes[c]) >= s.p.Couriers[c].MaxStops {
@@ -167,11 +167,18 @@ func (Heuristic) Solve(ctx context.Context, p Problem) (Solution, error) {
 	return out, nil
 }
 
+// allowed: entrega atribuída só com o seu entregador; pedido novo só com quem não está na rua.
+func (s *search) allowed(job, c int) bool {
+	if f := s.p.Jobs[job].FixedCourierID; f != "" {
+		return f == s.p.Couriers[c].ID
+	}
+	return !s.p.Couriers[c].OnRoute
+}
+
 // whyLeft: se algum entregador possível tem vaga, o que faltou foi caminho.
 func (s *search) whyLeft(job int) string {
 	for c := range s.routes {
-		f := s.p.Jobs[job].FixedCourierID
-		if (f == "" || f == s.p.Couriers[c].ID) && len(s.routes[c]) < s.p.Couriers[c].MaxStops {
+		if s.allowed(job, c) && len(s.routes[c]) < s.p.Couriers[c].MaxStops {
 			return ReasonNoPath
 		}
 	}

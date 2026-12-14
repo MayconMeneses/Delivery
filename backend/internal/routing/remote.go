@@ -38,9 +38,11 @@ func NewRemote(base, token string) (*Remote, error) {
 
 // O pedido leva só o necessário ao cálculo: sem coordenadas, pedidos ou versões.
 type remoteCourier struct {
-	ID       string `json:"id"`
-	Profile  string `json:"profile"`
-	MaxStops int    `json:"max_stops"`
+	ID        string `json:"id"`
+	Profile   string `json:"profile"`
+	MaxStops  int    `json:"max_stops"`
+	StartNode int    `json:"start_node"` // índice na matriz; a coordenada não vai
+	OnRoute   bool   `json:"on_route"`
 }
 
 type remoteJob struct {
@@ -64,7 +66,7 @@ func (r *Remote) Solve(ctx context.Context, p Problem) (Solution, error) {
 		in.Params.BudgetMS = max(1, (time.Until(end) - remoteMargin).Milliseconds())
 	}
 	for _, c := range p.Couriers {
-		in.Couriers = append(in.Couriers, remoteCourier{c.ID, c.Profile, c.MaxStops})
+		in.Couriers = append(in.Couriers, remoteCourier{c.ID, c.Profile, c.MaxStops, c.StartNode, c.OnRoute})
 	}
 	for _, j := range p.Jobs {
 		in.Jobs = append(in.Jobs, remoteJob{j.DeliveryID, j.Priority, j.FixedCourierID})

@@ -125,7 +125,16 @@ export interface RoutePlan {
   solver_status: string
   estimate_method: string
   origin: { lat: number; lng: number }
-  routes: { courier_id: string; distance_m: number; duration_s: number; stops: { delivery_id: string; leg_m: number; arrival_s: number }[] }[]
+  routes: {
+    courier_id: string
+    distance_m: number
+    duration_s: number
+    /** Só para quem já está na rua: de onde a rota parte (estimado). */
+    start?: 'origin' | 'in_execution' | 'last_delivered'
+    /** Entregas a caminho, mantidas à frente e fora do cálculo. */
+    frozen?: string[]
+    stops: { delivery_id: string; leg_m: number; arrival_s: number }[]
+  }[]
   unallocated: { delivery_id: string; reason: string }[]
 }
 

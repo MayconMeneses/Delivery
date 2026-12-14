@@ -160,18 +160,6 @@ func (o *OSRM) table(ctx context.Context, pts []Point) (t osrmTable, err error) 
 	return t, nil
 }
 
-func square(m [][]*float64, n int) bool {
-	if len(m) != n {
-		return false
-	}
-	for _, row := range m {
-		if len(row) != n {
-			return false
-		}
-	}
-	return true
-}
-
 // WithReserve tenta o fornecedor principal e, se ele falha ou demora, usa a reserva. O método
 // que vai na matriz diz qual dos dois foi usado.
 type WithReserve struct {

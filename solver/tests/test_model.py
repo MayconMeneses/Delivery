@@ -5,13 +5,15 @@ import unittest
 from route_solver import contract, model
 
 
-def make(couriers, jobs, max_stops=5, seed=1, budget=2000, **params):
+def make(couriers, jobs, max_stops=5, seed=1, budget=2000, starts=0, **params):
+    """starts: os primeiros entregadores já estão na rua, cada um com um ponto de partida próprio."""
     r = random.Random(seed)
-    pts = [(r.random(), r.random()) for _ in range(jobs + 1)]
+    pts = [(r.random(), r.random()) for _ in range(jobs + 1 + starts)]
     dist = [[int(abs(a[0] - b[0]) * 5000 + abs(a[1] - b[1]) * 5000) for b in pts] for a in pts]
     return {
-        "contract_version": "routing.v1", "run_id": "run",
-        "couriers": [{"id": f"c{i}", "profile": "motorcycle", "max_stops": max_stops} for i in range(couriers)],
+        "contract_version": "routing.v2", "run_id": "run",
+        "couriers": [{"id": f"c{i}", "profile": "motorcycle", "max_stops": max_stops,
+                      "start_node": jobs + 1 + i if i < starts else 0, "on_route": i < starts} for i in range(couriers)],
         "jobs": [{"delivery_id": f"d{i}", "priority": 0, "fixed_courier_id": ""} for i in range(jobs)],
         "matrix": {"distance_m": dist, "duration_s": {"motorcycle": [[x // 7 for x in row] for row in dist]}},
         "params": {"service_s": 180, "courier_use_s": 300, "return_to_origin": False, "budget_ms": budget, **params},
@@ -94,6 +96,39 @@ class Model(unittest.TestCase):
         raw["matrix"]["distance_m"][1][0] = contract.UNREACHABLE
         self.assertEqual(run(raw)["status"], "partial")
 
+    def test_on_route_starts_from_own_node(self):
+        for seed in range(1, 8):
+            raw = make(2, 6, 6, seed, starts=1)
+            for j in raw["jobs"][:4]:
+                j["fixed_courier_id"] = "c0"  # o que c0 já leva
+            raw["couriers"][0]["max_stops"] = 4
+            t, start = raw["matrix"]["duration_s"]["motorcycle"], 7
+            best = None
+            for seq in itertools.permutations(range(1, 5)):
+                now, node, c = 0, start, 0  # na rua: sem acionamento
+                for j in seq:
+                    now += t[node][j]
+                    c += now
+                    now += 180
+                    node = j
+                best = c if best is None else min(best, c)
+            out = run(raw)
+            self.assertEqual(out["status"], "feasible")
+            c0 = next(r for r in out["routes"] if r["courier_id"] == "c0")
+            self.assertEqual(sorted(s["delivery_id"] for s in c0["stops"]), ["d0", "d1", "d2", "d3"])
+            first = int(c0["stops"][0]["delivery_id"][1:]) + 1
+            self.assertEqual(c0["stops"][0]["leg_m"], raw["matrix"]["distance_m"][start][first])
+            self.assertEqual(sum(s["arrival_s"] for s in c0["stops"]), best)
+
+    def test_on_route_gets_no_new_job(self):
+        raw = make(2, 6, 6, starts=1)
+        raw["jobs"][0]["fixed_courier_id"] = "c0"  # c0 tem vaga sobrando, mas está na rua
+        out = run(raw)
+        where = {s["delivery_id"]: r["courier_id"] for r in out["routes"] for s in r["stops"]}
+        self.assertEqual(where["d0"], "c0")
+        self.assertEqual([d for d, c in where.items() if c == "c0"], ["d0"])
+        self.assertEqual(out["status"], "feasible")
+
     def test_biggest_within_budget(self):
         out = run(make(50, 200, 5, budget=1500))
         self.assertEqual(out["status"], "feasible")
@@ -123,10 +158,15 @@ class Contract(unittest.TestCase):
             "orçamento": change(["params", "budget_ms"], 10**9),
             "retorno ausente": change(["params", "return_to_origin"], None),
             "entregas demais": change(["jobs"], [{}] * 201),
+            "partida fora da matriz": change(["couriers", 0, "start_node"], 99),
+            "partida em uma entrega": change(["couriers", 0, "start_node"], 1),
+            "partida sem estar na rua": change(["couriers", 0, "on_route"], False),
+            "na rua ausente": change(["couriers", 1, "on_route"], None),
+            "partida sem dono": change(["couriers", 0, "start_node"], 0),
         }
         for name, fn in cases.items():
             with self.subTest(name):
-                raw = make(2, 3)
+                raw = make(2, 3, starts=1)
                 fn(raw)
                 with self.assertRaises(contract.InvalidInput):
                     contract.parse(raw)

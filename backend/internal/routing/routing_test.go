@@ -30,6 +30,7 @@ func fill(p *Problem) {
 	for _, j := range p.Jobs {
 		pts = append(pts, j.Location)
 	}
+	pts = append(pts, p.Starts...)
 	for _, c := range p.Couriers {
 		profiles = append(profiles, c.Profile)
 	}

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutePlan } from './api'
-import { formatDistance, formatMinutes, planMessage } from './routes'
+import { formatDistance, formatMinutes, planMessage, startLabel } from './routes'
 
 const plan = (solver_status: string, routes: RoutePlan['routes'] = []) => ({ solver_status, routes }) as RoutePlan
 
 describe('rotas', () => {
+  it('toda partida de quem está na rua tem texto e diz que é estimada', () => {
+    for (const k of ['origin', 'in_execution', 'last_delivered'] satisfies NonNullable<RoutePlan['routes'][number]['start']>[]) {
+      expect(startLabel[k]).toMatch(/estimado/)
+    }
+  })
+
   it('distância em metros e quilômetros', () => {
     expect(formatDistance(0)).toBe('0 m')
     expect(formatDistance(999)).toBe('999 m')

@@ -5,11 +5,18 @@ export const unallocatedReason: Record<string, string> = {
   no_location: 'endereço sem ponto no mapa',
   not_ready: 'pedido ainda não está pronto',
   courier_unavailable: 'o entregador atribuído não está disponível',
-  courier_on_route: 'o entregador já saiu para outra entrega',
+  courier_on_route: 'o entregador está na rua; entra na rota quando ele voltar para coletar',
   no_courier: 'nenhum entregador disponível',
   no_capacity: 'os entregadores já estão no limite de paradas',
   no_path: 'nenhum caminho encontrado até o endereço',
   not_calculated: 'o cálculo não terminou',
+}
+
+/** De onde parte a rota de quem já está na rua. Sem GPS, é sempre uma estimativa. */
+export const startLabel: Record<string, string> = {
+  origin: 'Já na rua. Horários contados a partir do estabelecimento (estimado).',
+  in_execution: 'Já na rua. Horários contados a partir da entrega a caminho (estimado).',
+  last_delivered: 'Já na rua. Horários contados a partir da última entrega concluída (estimado).',
 }
 
 /** Mensagem quando não há rota para aplicar; vazio se a proposta tem rotas. */

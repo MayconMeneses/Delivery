@@ -59,6 +59,8 @@ func (pl *Planner) solve(ctx context.Context, p *Problem) Solution {
 		return noSolution(p, SolverNothing, "")
 	case len(p.Couriers) == 0:
 		return noSolution(p, SolverNoCourier, ReasonNoCourier)
+	case checkProblem(p) != nil:
+		return noSolution(p, SolverInvalid, ReasonNotCalculated)
 	}
 	ctx, cancel := context.WithTimeout(ctx, pl.Budget)
 	defer cancel()
@@ -67,6 +69,7 @@ func (pl *Planner) solve(ctx context.Context, p *Problem) Solution {
 	for _, j := range p.Jobs {
 		pts = append(pts, j.Location)
 	}
+	pts = append(pts, p.Starts...)
 	profiles := []string{}
 	for _, c := range p.Couriers {
 		profiles = append(profiles, c.Profile)

@@ -7,6 +7,7 @@ import "fmt"
 //
 // Custo = soma da chegada de cada parada × (1 + prioridade) + penalidade de acionamento
 // (+ o retorno, quando configurado). Menor espera somada do cliente, sem acionar gente à toa.
+// Quem já está na rua parte do próprio ponto (StartNode) e não paga o acionamento.
 func evaluate(p *Problem, courier int, seq []int) (r Route, cost int64, ok bool) {
 	c := p.Couriers[courier]
 	r = Route{CourierID: c.ID, Stops: make([]Stop, 0, len(seq))}
@@ -17,8 +18,10 @@ func evaluate(p *Problem, courier int, seq []int) (r Route, cost int64, ok bool)
 	if !has {
 		return r, 0, false
 	}
-	node, now := 0, int64(0)
-	cost = p.Params.CourierUseS
+	node, now := c.StartNode, int64(0)
+	if !c.OnRoute {
+		cost = p.Params.CourierUseS
+	}
 	for _, j := range seq {
 		d, t := p.Matrix.DistanceM[node][j+1], dur[node][j+1]
 		if d < 0 || t < 0 {
@@ -51,6 +54,9 @@ func CheckStructure(p *Problem, s *Solution) error {
 	}
 	if s.RunID != p.RunID {
 		return fmt.Errorf("solução de outra execução")
+	}
+	if err := checkProblem(p); err != nil {
+		return err
 	}
 	jobs := map[string]Job{}
 	for _, j := range p.Jobs {
@@ -85,8 +91,12 @@ func CheckStructure(p *Problem, s *Solution) error {
 			if err := mark(st.DeliveryID); err != nil {
 				return err
 			}
-			if f := jobs[st.DeliveryID].FixedCourierID; f != "" && f != c.ID {
+			j := jobs[st.DeliveryID]
+			if f := j.FixedCourierID; f != "" && f != c.ID {
 				return fmt.Errorf("entrega %s não pode trocar de entregador", st.DeliveryID)
+			}
+			if c.OnRoute && j.FixedCourierID != c.ID {
+				return fmt.Errorf("entregador %s está na rua e não pode receber entrega nova", c.ID)
 			}
 		}
 	}
@@ -111,9 +121,61 @@ func CheckStructure(p *Problem, s *Solution) error {
 	return nil
 }
 
+// square: matriz n × n.
+func square[T any](m [][]T, n int) bool {
+	if len(m) != n {
+		return false
+	}
+	for _, row := range m {
+		if len(row) != n {
+			return false
+		}
+	}
+	return true
+}
+
+// checkProblem confere o retrato: pontos de partida na matriz e custódia coerente.
+func checkProblem(p *Problem) error {
+	first, n := 1+len(p.Jobs), 1+len(p.Jobs)+len(p.Starts)
+	onRoute, used := map[string]bool{}, map[int]bool{}
+	for _, c := range p.Couriers {
+		if c.StartNode != 0 {
+			if used[c.StartNode] {
+				return fmt.Errorf("ponto de partida repetido")
+			}
+			used[c.StartNode] = true
+		}
+		switch {
+		case c.StartNode != 0 && (c.StartNode < first || c.StartNode >= n):
+			return fmt.Errorf("entregador %s com ponto de partida fora da matriz", c.ID)
+		case c.StartNode != 0 && !c.OnRoute:
+			return fmt.Errorf("entregador %s fora da rua com ponto de partida próprio", c.ID)
+		}
+		onRoute[c.ID] = c.OnRoute
+	}
+	if len(used) != len(p.Starts) {
+		return fmt.Errorf("ponto de partida sem entregador")
+	}
+	for _, j := range p.Jobs {
+		if j.Carried && !onRoute[j.FixedCourierID] {
+			return fmt.Errorf("entrega coletada %s sem o entregador que a leva", j.DeliveryID)
+		}
+	}
+	return nil
+}
+
 // CheckNumbers refaz as contas de distância e tempo com a matriz usada.
 // Pressupõe uma solução já aprovada por CheckStructure.
 func CheckNumbers(p *Problem, s *Solution) error {
+	n := 1 + len(p.Jobs) + len(p.Starts)
+	if !square(p.Matrix.DistanceM, n) {
+		return fmt.Errorf("matriz de distâncias fora do tamanho (%d nós)", n)
+	}
+	for profile, m := range p.Matrix.DurationS {
+		if !square(m, n) {
+			return fmt.Errorf("matriz de tempos de %s fora do tamanho (%d nós)", profile, n)
+		}
+	}
 	idx, cidx := map[string]int{}, map[string]int{}
 	for i, j := range p.Jobs {
 		idx[j.DeliveryID] = i
