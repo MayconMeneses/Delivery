@@ -33,11 +33,7 @@ func NewRemote(base, token string) (*Remote, error) {
 	if len(token) < minTokenLen {
 		return nil, fmt.Errorf("o segredo do motor de rotas precisa de %d caracteres ou mais", minTokenLen)
 	}
-	return &Remote{url: u.JoinPath("/v1/solve").String(), token: token, client: &http.Client{
-		// Sem proxy nem redirecionamento: o segredo só vai para o endereço configurado.
-		Transport:     &http.Transport{MaxIdleConns: maxParallel, ResponseHeaderTimeout: 30 * time.Second},
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}}, nil
+	return &Remote{url: u.JoinPath("/v1/solve").String(), token: token, client: internalClient()}, nil
 }
 
 // O pedido leva só o necessário ao cálculo: sem coordenadas, pedidos ou versões.

@@ -123,6 +123,7 @@ export interface RoutePlan {
   id: string
   status: 'proposed' | 'failed' | 'applied'
   solver_status: string
+  estimate_method: string
   origin: { lat: number; lng: number }
   routes: { courier_id: string; distance_m: number; duration_s: number; stops: { delivery_id: string; leg_m: number; arrival_s: number }[] }[]
   unallocated: { delivery_id: string; reason: string }[]

@@ -56,6 +56,17 @@ $env:DELIVERY_SOLVER_TOKEN="<segredo de 32+ caracteres>"
 
 Na API, defina `DELIVERY_SOLVER_URL=http://127.0.0.1:8091` e o mesmo `DELIVERY_SOLVER_TOKEN`.
 
+## Distâncias pelas ruas (opcional)
+
+Sem elas, as rotas usam estimativas em linha reta (a tela avisa). Com o OSRM próprio:
+
+```powershell
+.\deploy\osrm\preparar-mapa.ps1   # baixa as vias de Croatá e arredores (Overpass) e prepara o mapa
+docker compose -f deploy/docker-compose.yml --profile rotas up -d osrm   # 127.0.0.1:5001
+```
+
+Na API, defina `DELIVERY_OSRM_URL=http://127.0.0.1:5001`. Para atualizar o mapa, rode o script de novo e recrie o serviço (`up -d --force-recreate osrm`). Outra região: parâmetro `-Area sul,oeste,norte,leste`. Não use o mapa de um estado ou região inteira numa máquina com pouca memória: o do Nordeste travou o Docker com 3,75 GB. Dados © contribuidores do OpenStreetMap (ODbL).
+
 ## Ambiente de demonstração completo (API + telas)
 
 ```powershell

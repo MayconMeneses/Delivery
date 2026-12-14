@@ -1,6 +1,6 @@
 # D-05: distâncias e tempos pelas ruas (dossiê para decisão)
 
-**Situação:** aguardando decisão do dono. Nada foi contratado nem baixado.
+**Situação:** decidido em 2026-12-11: **OSRM próprio** (download autorizado pelo dono). Instalado e ligado em 2026-12-14; ver "Instalação e medições" no fim.
 
 Levantado em 2026-12-10 nas fontes oficiais citadas. Preços em dólar, sujeitos a mudança.
 
@@ -47,6 +47,17 @@ Observações:
 O lado ruim é mais um serviço para manter no servidor e atualizar o mapa de tempos em tempos. Reserva: Geoapify, cuja conta já existe.
 
 **O que preciso do dono:** autorizar o download de ~554 MB (imagem 128 MB + mapa 426 MB).
+
+## Instalação e medições (2026-12-11 a 2026-12-14)
+- **Mapa do Nordeste inteiro: não serve no ambiente de desenvolvimento.** O processamento passou do teto de memória do Docker. Só tentar num servidor com folga.
+- **Usado: só as vias de Croatá e arredores** (retângulo de ~66 × 66 km), baixadas do Overpass por `deploy/osrm/preparar-mapa.ps1`. Pico de memória no preparo: 104 MB. Mapa pronto: 19 MB. Serviço rodando: 16 a 41 MiB (teto de 512 MiB no compose).
+- **Algoritmo CH, não MLD:** mesmos resultados (40.401 pares, diferença máxima de 0,1 m) e mais rápido para matrizes. Tabela de 201 pontos: ~0,8 s nesta máquina compartilhada. A medição variou até 10 vezes entre rodadas, então os números são indicativos.
+- **Tempo:** a matriz usa o mesmo prazo de 2 s do planejamento. Se o OSRM não responder em 0,8 s, a proposta usa a linha reta e a tela avisa. Nas maiores (~200 entregas) isso pode acontecer, como previsto.
+- **Estradas de terra:** o perfil de carro padrão ignora `highway=track` (~1.100 km em volta de Croatá); `deploy/osrm/delivery.lua` as inclui a 15 km/h.
+- **Cobertura:** as 34 localidades reais de Croatá na base ficam a até 2 km de uma via (mediana: 31 m); não há par sem caminho.
+- **Arredondamento:** dois pontos no mesmo lugar da via podem vir com distância -1; o sistema trata como 0. Valores mais negativos são recusados.
+- **Verificado na API:** com o OSRM ligado, proposta "pelas ruas" (3 paradas, 4,8 km, OR-Tools). Com ele desligado, a proposta continua saindo, em linha reta (4,0 km), e um aviso vai para o registro.
+- **Pendente:** conferir os dois avisos na tela (precisa de login do dono) e conferir com quem conhece a cidade as mãos e as estradas de terra.
 
 ## Fontes
 - geoapify.com/pricing, geoapify.com/pricing-details, geoapify.com/terms-and-conditions, apidocs.geoapify.com/docs/route-matrix

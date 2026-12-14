@@ -183,6 +183,13 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Na aplicação:** plano feito pelo OR-Tools; com o serviço desligado, o plano saiu pela heurística.
 - **Falta:** imagem de contêiner do serviço (NOT_RUN; baixa uma imagem Python, pedir autorização) e reinício automático em produção (M6/M7).
 
+## Feito em 2026-12-14 (M3, parte 2b: distâncias pelas ruas, D-05)
+- **Decisão do dono (D-05): OSRM próprio.** Serviço `osrm` no compose (perfil `rotas`, imagem fixada por hash, só em 127.0.0.1:5001, somente leitura, teto de 512 MiB). Mapa preparado por `deploy/osrm/preparar-mapa.ps1`: vias de Croatá e arredores via Overpass (© OpenStreetMap, ODbL), com estradas de terra incluídas (`delivery.lua`).
+- **Ligar:** `DELIVERY_OSRM_URL=http://127.0.0.1:5001` na API. Sem ela, ou com o OSRM fora do ar ou lento (0,8 s), vale a linha reta, com aviso no log e na tela. A proposta informa `estimate_method` (`road_network` ou `straight_line_estimate`). O endereço do cliente não sai do servidor.
+- **Limite:** o mapa do Nordeste inteiro passou do teto de memória do ambiente de desenvolvimento; usar só o recorte da região. Detalhes em `docs/d05-distancias-por-rua.md`.
+- **Verificado:** testes do backend com banco, motor e OSRM reais (PASS); frontend (tipos, 56 testes, build: PASS); pela API, proposta pelas ruas com o OSRM ligado e em linha reta com ele desligado.
+- **Falta:** conferir os dois avisos na tela (NOT_RUN, precisa de login do dono); conferir mãos e estradas de terra com quem conhece a cidade; atualizar o mapa de tempos em tempos (rodar o script de novo).
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -199,7 +206,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. Decisão separada do dono (**D-05**): distâncias reais por rua; dossiê em `docs/d05-distancias-por-rua.md`, recomendação OSRM próprio (hoje, linha reta).
+0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. (D-05 resolvida: OSRM próprio, ligado.)
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
