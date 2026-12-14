@@ -37,9 +37,23 @@ type stored struct {
 }
 
 func (s stored) view() Plan {
+	couriers := map[string]Courier{}
+	for _, c := range s.problem.Couriers {
+		couriers[c.ID] = c
+	}
+	routes := make([]Route, 0, len(s.solution.Routes))
+	for _, r := range s.solution.Routes {
+		if c := couriers[r.CourierID]; c.OnRoute {
+			r.Start = c.Start
+			for _, f := range c.Frozen {
+				r.Frozen = append(r.Frozen, f.DeliveryID)
+			}
+		}
+		routes = append(routes, r)
+	}
 	return Plan{ID: s.problem.RunID, Status: s.status, SolverStatus: s.solution.Status,
 		Engine: s.solution.Engine, EngineVersion: s.solution.EngineVersion, EstimateMethod: s.problem.Matrix.Method,
-		Origin: s.problem.Origin, Params: s.problem.Params, Routes: s.solution.Routes,
+		Origin: s.problem.Origin, Params: s.problem.Params, Routes: routes,
 		Unallocated: append(append([]Unallocated{}, s.solution.Unallocated...), s.problem.Excluded...),
 		Metrics:     s.solution.Metrics, CreatedAt: s.createdAt, AppliedAt: s.appliedAt}
 }

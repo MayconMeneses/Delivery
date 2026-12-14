@@ -182,7 +182,7 @@ func TestRoutePlanApply(t *testing.T) {
 		}
 	})
 
-	t.Run("quem já coletou fica fora do novo cálculo", func(t *testing.T) {
+	t.Run("quem já coletou entra só com o que leva", func(t *testing.T) {
 		r := plan.Routes[0]
 		picked := r.Stops[0].DeliveryID
 		must(t, f, func(ctx context.Context, tx pgx.Tx) error {
@@ -191,12 +191,15 @@ func TestRoutePlanApply(t *testing.T) {
 		})
 		p := storePlan(t, f, nil)
 		for _, x := range p.Routes {
-			if x.CourierID == r.CourierID {
-				t.Error("planejou entregador com entrega coletada")
+			if x.CourierID != r.CourierID {
+				continue
+			}
+			if len(x.Stops) != 1 || x.Stops[0].DeliveryID != picked || x.Start != routing.StartOrigin {
+				t.Errorf("rota de quem está na rua: %+v", x)
 			}
 		}
 		for _, u := range p.Unallocated {
-			if u.DeliveryID == picked || u.Reason != routing.ReasonCourierOnRoute {
+			if u.DeliveryID == picked || u.Reason != routing.ReasonCourierOnRoute || owner[u.DeliveryID] != r.CourierID {
 				t.Errorf("fora da rota inesperado: %+v", u)
 			}
 		}

@@ -171,6 +171,9 @@ func TestRealOSRM(t *testing.T) {
 	for _, j := range p.Jobs {
 		pts = append(pts, j.Location)
 	}
+	for i := range maxCouriers { // um ponto de partida por entregador na rua
+		pts = append(pts, Point{-4.40 + float64(i)*0.001, -40.90})
+	}
 	start := time.Now()
 	if _, err := o.Build(context.Background(), pts, []string{"motorcycle"}); err != nil {
 		t.Fatalf("tamanho máximo: %v", err)

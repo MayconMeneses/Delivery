@@ -5,6 +5,7 @@
   + o tempo de retorno, quando configurado.
 
 Restrições obrigatórias: limite de paradas, entregador já atribuído, trechos sem caminho.
+Quem já está na rua parte do próprio nó (start_node) e não paga o acionamento.
 O prazo esgotado não prova inviabilidade nem ótimo: o resultado é só "viável" ou "parcial".
 """
 
@@ -36,29 +37,38 @@ def _travel(p: Problem, courier, i, j):
     return dur[i][j] if _usable(p, dur, i, j) else None
 
 
+def _is_job(p: Problem, node):
+    return 1 <= node <= len(p.jobs)
+
+
 def _time_matrix(p: Problem, courier):
-    n = len(p.jobs) + 1
+    n = len(p.distance)
     out = [[0] * n for _ in range(n)]
     for i in range(n):
         for j in range(n):
             if i == j or (j == 0 and not p.return_to_origin):
                 continue
+            if j > len(p.jobs):  # ponto de partida: nunca é destino
+                out[i][j] = FORBIDDEN
+                continue
             t = _travel(p, courier, i, j)
-            out[i][j] = FORBIDDEN if t is None else t + (p.service_s if i else 0)
+            out[i][j] = FORBIDDEN if t is None else t + (p.service_s if _is_job(p, i) else 0)
     return out
 
 
 def solve(p: Problem) -> dict:
     started = time.monotonic()
-    n, vehicles = len(p.jobs) + 1, len(p.couriers)
-    manager = pywrapcp.RoutingIndexManager(n, vehicles, 0)
+    n, vehicles = len(p.distance), len(p.couriers)
+    starts = [c.start_node for c in p.couriers]
+    manager = pywrapcp.RoutingIndexManager(n, vehicles, starts, [0] * vehicles)
     routing = pywrapcp.RoutingModel(manager)
 
     matrices, times, backs = {}, [], []
     for c in p.couriers:
         if c.profile not in matrices:
             m = _time_matrix(p, c)
-            back = [[(p.duration[c.profile][i][0] if j == 0 and i and m[i][0] < HORIZON else 0) if p.return_to_origin else 0
+            back = [[(p.duration[c.profile][i][0] if j == 0 and _is_job(p, i) and m[i][0] < HORIZON else 0)
+                     if p.return_to_origin else 0
                      for j in range(n)] for i in range(n)]
             matrices[c.profile] = (routing.RegisterTransitMatrix(m), routing.RegisterTransitMatrix(back))
         times.append(matrices[c.profile][0])
@@ -66,13 +76,14 @@ def solve(p: Problem) -> dict:
 
     routing.AddDimensionWithVehicleTransits(times, 0, HORIZON, True, "time")
     clock = routing.GetDimensionOrDie("time")
-    ones = routing.RegisterUnaryTransitVector([0] + [1] * (n - 1))
+    ones = routing.RegisterUnaryTransitVector([1 if _is_job(p, i) else 0 for i in range(n)])
     routing.AddDimensionWithVehicleCapacity(ones, 0, [c.max_stops for c in p.couriers], True, "stops")
 
     vehicle_of = {c.id: v for v, c in enumerate(p.couriers)}
+    free = [-1] + [v for v, c in enumerate(p.couriers) if not c.on_route]  # quem está na rua não recebe pedido novo
     for v in range(vehicles):
         routing.SetArcCostEvaluatorOfVehicle(backs[v], v)
-        routing.SetFixedCostOfVehicle(p.courier_use_s, v)
+        routing.SetFixedCostOfVehicle(0 if p.couriers[v].on_route else p.courier_use_s, v)
     for k, job in enumerate(p.jobs):
         idx = manager.NodeToIndex(k + 1)
         routing.AddDisjunction([idx], DROP_PENALTY * (1 + job.priority))
@@ -80,6 +91,8 @@ def solve(p: Problem) -> dict:
         if job.fixed_courier:
             v = vehicle_of.get(job.fixed_courier)
             routing.VehicleVar(idx).SetValues([-1] if v is None else [-1, v])
+        elif len(free) < vehicles + 1:
+            routing.VehicleVar(idx).SetValues(free)
 
     params = pywrapcp.DefaultRoutingSearchParameters()
     params.first_solution_strategy = routing_enums_pb2.FirstSolutionStrategy.PARALLEL_CHEAPEST_INSERTION
@@ -104,7 +117,7 @@ def _extract(p: Problem, manager, routing, found, out):
     count = [0] * len(p.couriers)
     done = set()
     for v, c in enumerate(p.couriers):
-        node, now, meters, stops = 0, 0, 0, []
+        node, now, meters, stops = c.start_node, 0, 0, []
         idx = found.Value(routing.NextVar(routing.Start(v)))
         while not routing.IsEnd(idx):
             nxt = manager.IndexToNode(idx)
@@ -125,6 +138,7 @@ def _extract(p: Problem, manager, routing, found, out):
         out["routes"].append({"courier_id": c.id, "stops": stops, "distance_m": meters, "duration_s": now})
     for k, job in enumerate(p.jobs):
         if k + 1 not in done:
-            free = any(count[v] < c.max_stops for v, c in enumerate(p.couriers) if job.fixed_courier in ("", c.id))
+            free = any(count[v] < c.max_stops for v, c in enumerate(p.couriers)
+                       if job.fixed_courier == c.id or (not job.fixed_courier and not c.on_route))
             out["unallocated"].append({"delivery_id": job.id, "reason": "no_path" if free else "no_capacity"})
     out["status"] = "partial" if out["unallocated"] else "feasible"

@@ -7,6 +7,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/delivery/backend/internal/couriers"
+	"github.com/delivery/backend/internal/deliveries"
+	"github.com/delivery/backend/internal/orders"
 	"github.com/delivery/backend/internal/platform/ids"
 	"github.com/delivery/backend/internal/routing"
 )
@@ -75,4 +77,44 @@ func TestHTTPRoutePlans(t *testing.T) {
 	if len(tasks) != 1 || tasks[0].StopPosition == nil || *tasks[0].StopPosition != 1 {
 		t.Fatalf("a sequência não chegou ao entregador: %s", r.body)
 	}
+
+	// Na rua com duas entregas, uma já a caminho: a proposta mostra de onde parte e o que fica congelado.
+	var second string
+	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+		o, err := newOrder(ctx, tx, f, f.address.ID)
+		if err != nil {
+			return err
+		}
+		if _, err = orders.Advance(ctx, tx, f.ownerID, o.ID, "ready", o.Version); err != nil {
+			return err
+		}
+		d, err := deliveries.Assign(ctx, tx, f.ownerID, o.DeliveryID, f.courierA.ID, 1)
+		if err != nil {
+			return err
+		}
+		if d, err = deliveries.PickUp(ctx, tx, f.courierUA, d.ID, d.Version); err != nil {
+			return err
+		}
+		second = d.ID
+		first, err := deliveries.Get(ctx, tx, f.order.DeliveryID)
+		if err != nil {
+			return err
+		}
+		if first, err = deliveries.PickUp(ctx, tx, f.courierUA, first.ID, first.Version); err != nil {
+			return err
+		}
+		_, err = deliveries.Depart(ctx, tx, f.courierUA, first.ID, first.Version)
+		return err
+	})
+	r = c.do("POST", plans, map[string]any{}, ids.New(), nil)
+	expect(t, r, 201, "replanejar com entregador na rua")
+	r.json(t, &plan)
+	if len(plan.Routes) != 1 {
+		t.Fatalf("%s", r.body)
+	}
+	if x := plan.Routes[0]; x.Start != routing.StartInExecution || len(x.Frozen) != 1 || x.Frozen[0] != f.order.DeliveryID ||
+		len(x.Stops) != 1 || x.Stops[0].DeliveryID != second {
+		t.Fatalf("rota de quem está na rua: %s", r.body)
+	}
+	expect(t, c.do("POST", plans+"/"+plan.ID+"/apply", nil, ids.New(), nil), 200, "aplicar com entregador na rua")
 }

@@ -190,6 +190,16 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Verificado:** testes do backend com banco, motor e OSRM reais (PASS); frontend (tipos, 56 testes, build: PASS); pela API, proposta pelas ruas com o OSRM ligado e em linha reta com ele desligado.
 - **Falta:** conferir os dois avisos na tela (NOT_RUN, precisa de login do dono); conferir mãos e estradas de terra com quem conhece a cidade; atualizar o mapa de tempos em tempos (rodar o script de novo).
 
+## Feito em 2026-12-14 (M3, parte 3: replanejar com entregadores na rua)
+- **Política provisória** (detalhes e opções em `docs/d06-replanejamento.md`, decisão **D-06** do dono). Quem já está na rua entra no cálculo só com o que leva: a entrega a caminho fica congelada à frente, as coletadas podem mudar de ordem, pedido novo não entra na rota dele.
+- **Sem GPS**, a partida é estimada (entrega a caminho, última concluída ou estabelecimento) e a tela diz isso.
+- **Contrato `routing.v2`** (Go e Python): ponto de partida por entregador como índice da matriz. Propostas antigas (v1) passam a ser recusadas ao aplicar; basta calcular de novo.
+- **Aplicação** recusa (409) se o entregador deu qualquer passo depois do cálculo; não muda o estado das entregas que ele leva; grava as congeladas na frente da nova revisão.
+- OSRM: `--max-table-size 260` (saída + 200 entregas + 50 partidas); 251 pontos em ~0,5 s.
+- **Verificado:** Python 17 testes; backend inteiro com banco, motor e OSRM reais (PASS); frontend: tipos, 57 testes e build (PASS). Teste de mutação na conferência de versão.
+- **Observado:** uma falha isolada nos testes do Python (1 de 5 rodadas; não se repetiu em 3 rodadas seguidas; causa não identificada).
+- **Falta:** decisões D-06 do dono; aviso e confirmação do entregador quando a rota muda (§16); conferir na tela (NOT_RUN).
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -206,7 +216,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. M3, parte 3: replanejamento de rotas em andamento e política de congelamento. (D-05 resolvida: OSRM próprio, ligado.)
+0. Dono: decidir D-06 (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).

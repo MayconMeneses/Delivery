@@ -6,7 +6,7 @@ import MarkerPicker from './MarkerPicker.vue'
 import { api, ApiError, type BoardItem, type Courier, type EstablishmentLocation, type RoutePlan } from '../lib/api'
 import { withIntent } from '../lib/intent'
 import { addressLine, shortId } from '../lib/format'
-import { formatDistance, formatMinutes, planMessage, unallocatedReason } from '../lib/routes'
+import { formatDistance, formatMinutes, planMessage, startLabel, unallocatedReason } from '../lib/routes'
 import { mapKey, POINT_ZOOM } from '../lib/mapConfig'
 import { can } from '../lib/session'
 
@@ -140,7 +140,13 @@ const points = computed<MapPoint[]>(() => {
           <div v-for="r in plan.routes" :key="r.courier_id" class="route">
             <h3>{{ courierName(r.courier_id) }}</h3>
             <p class="muted">{{ r.stops.length }} {{ r.stops.length === 1 ? 'parada' : 'paradas' }} · cerca de {{ formatDistance(r.distance_m) }} · {{ formatMinutes(r.duration_s) }}</p>
+            <p v-if="r.start" class="muted">{{ startLabel[r.start] ?? 'Já na rua.' }} Quem leva cada entrega não muda.</p>
             <ol>
+              <li v-for="id in r.frozen ?? []" :key="id">
+                <strong>{{ title(id) }}</strong>
+                <div v-if="order(id)">{{ addressLine(order(id)!.address) }}</div>
+                <div class="muted">a caminho agora · mantida na frente</div>
+              </li>
               <li v-for="s in r.stops" :key="s.delivery_id">
                 <strong>{{ title(s.delivery_id) }}</strong>
                 <div v-if="order(s.delivery_id)">{{ addressLine(order(s.delivery_id)!.address) }}</div>

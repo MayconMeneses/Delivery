@@ -1138,6 +1138,11 @@ components:
               courier_id: { type: string, format: uuid }
               distance_m: { type: integer, description: Metros }
               duration_s: { type: integer, description: Segundos }
+              start: { type: string, enum: [origin, in_execution, last_delivered], description: "Só para quem já está na rua: de onde a rota parte (posição estimada, sem GPS)" }
+              frozen:
+                type: array
+                description: Entregas a caminho (paradas em execução), mantidas à frente da rota e fora do cálculo
+                items: { type: string, format: uuid }
               stops:
                 type: array
                 items:

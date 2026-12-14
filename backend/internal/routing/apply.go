@@ -42,9 +42,12 @@ func Apply(ctx context.Context, tx pgx.Tx, actor, planID string) (Plan, error) {
 		return Plan{}, err
 	}
 
-	jobs := map[string]Job{}
+	jobs, couriers := map[string]Job{}, map[string]Courier{}
 	for _, j := range s.problem.Jobs {
 		jobs[j.DeliveryID] = j
+	}
+	for _, c := range s.problem.Couriers {
+		couriers[c.ID] = c
 	}
 	for _, r := range s.solution.Routes {
 		for _, st := range r.Stops {
@@ -54,7 +57,7 @@ func Apply(ctx context.Context, tx pgx.Tx, actor, planID string) (Plan, error) {
 				}
 			}
 		}
-		if err := insertRoute(ctx, tx, planID, r); err != nil {
+		if err := insertRoute(ctx, tx, planID, r, couriers[r.CourierID].Frozen); err != nil {
 			return Plan{}, err
 		}
 	}
@@ -80,9 +83,12 @@ func lockAndCheck(ctx context.Context, tx pgx.Tx, s stored) error {
 	}
 	byOrder, byDelivery := map[string]Job{}, map[string]Job{}
 	for _, j := range s.problem.Jobs {
-		if inRoute[j.DeliveryID] {
-			orderIDs, deliveryIDs = append(orderIDs, j.OrderID), append(deliveryIDs, j.DeliveryID)
-			byOrder[j.OrderID], byDelivery[j.DeliveryID] = j, j
+		if !inRoute[j.DeliveryID] {
+			continue
+		}
+		deliveryIDs, byDelivery[j.DeliveryID] = append(deliveryIDs, j.DeliveryID), j
+		if !j.Carried { // o pedido da entrega coletada já saiu de "pronto"
+			orderIDs, byOrder[j.OrderID] = append(orderIDs, j.OrderID), j
 		}
 	}
 
@@ -114,71 +120,19 @@ func lockAndCheck(ctx context.Context, tx pgx.Tx, s stored) error {
 	return eachRow(ctx, tx, `SELECT id, status, version, coalesce(courier_id::text, '') FROM app.deliveries
 		 WHERE id = ANY($1::text[]::uuid[]) ORDER BY id FOR UPDATE`, deliveryIDs, "entrega", func(r row) bool {
 		j, want := byDelivery[r.id], deliveries.StatusPending
-		if j.FixedCourierID != "" {
+		switch {
+		case j.Carried:
+			want = deliveries.StatusPickedUp
+		case j.FixedCourierID != "":
 			want = deliveries.StatusAssigned
 		}
 		return r.version == j.DeliveryVersion && r.status == want && r.courier == j.FixedCourierID
 	})
 }
 
-// sameOpenDeliveries: o entregador continua só com as entregas do retrato, nenhuma coletada.
-func sameOpenDeliveries(ctx context.Context, tx pgx.Tx, c Courier) (bool, error) {
-	rows, err := tx.Query(ctx, `SELECT id, status FROM app.deliveries
-		 WHERE courier_id = $1 AND status IN ('assigned', 'picked_up', 'in_transit')`, c.ID)
-	if err != nil {
-		return false, apperr.FromDB(err)
-	}
-	defer rows.Close()
-	var got []string
-	for rows.Next() {
-		var id, status string
-		if err := rows.Scan(&id, &status); err != nil {
-			return false, apperr.FromDB(err)
-		}
-		if status != deliveries.StatusAssigned {
-			return false, nil
-		}
-		got = append(got, id)
-	}
-	want := slices.Clone(c.OpenDeliveryIDs)
-	slices.Sort(want)
-	slices.Sort(got)
-	return slices.Equal(want, got), apperr.FromDB(rows.Err())
-}
-
-type row struct {
-	id, status, courier string
-	version             int32
-}
-
-// eachRow exige que todos os ids existam e que cada linha continue como no retrato.
-func eachRow(ctx context.Context, tx pgx.Tx, q string, ids []string, what string, same func(row) bool) error {
-	rows, err := tx.Query(ctx, q, ids)
-	if err != nil {
-		return apperr.FromDB(err)
-	}
-	defer rows.Close()
-	n := 0
-	for rows.Next() {
-		var r row
-		if err := rows.Scan(&r.id, &r.status, &r.version, &r.courier); err != nil {
-			return apperr.FromDB(err)
-		}
-		if !same(r) {
-			return stale(what)
-		}
-		n++
-	}
-	if err := rows.Err(); err != nil {
-		return apperr.FromDB(err)
-	}
-	if n != len(ids) {
-		return stale(what)
-	}
-	return nil
-}
-
-func insertRoute(ctx context.Context, tx pgx.Tx, planID string, r Route) error {
+// insertRoute grava a nova revisão da rota: primeiro as paradas congeladas (a caminho),
+// sem trecho calculado, depois as planejadas.
+func insertRoute(ctx context.Context, tx pgx.Tx, planID string, r Route, frozen []Held) error {
 	if _, err := tx.Exec(ctx, `UPDATE app.routes SET status = 'superseded', superseded_at = now()
 		WHERE courier_id = $1 AND status = 'active'`, r.CourierID); err != nil {
 		return apperr.FromDB(err)
@@ -190,7 +144,11 @@ func insertRoute(ctx context.Context, tx pgx.Tx, planID string, r Route) error {
 		RETURNING id`, planID, r.CourierID, r.DistanceM, r.DurationS).Scan(&routeID); err != nil {
 		return apperr.FromDB(err)
 	}
-	for i, st := range r.Stops {
+	stops := make([]Stop, 0, len(frozen)+len(r.Stops))
+	for _, f := range frozen {
+		stops = append(stops, Stop{DeliveryID: f.DeliveryID})
+	}
+	for i, st := range append(stops, r.Stops...) {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO app.route_stops (route_id, position, delivery_id, leg_m, arrival_s) VALUES ($1, $2, $3, $4, $5)`,
 			routeID, i+1, st.DeliveryID, st.LegM, st.ArrivalS); err != nil {
