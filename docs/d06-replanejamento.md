@@ -30,7 +30,13 @@
 1. **Passar entrega atribuída e não coletada para outro entregador** quando quem a tinha está na rua. Hoje ela espera ele voltar. A favor: atende antes. Contra: desfaz um compromisso já comunicado ao entregador.
 2. **Dar pedido novo a quem está na rua**, com volta ao estabelecimento para coletar. Hoje não acontece. Exige modelar o trecho de volta e a coleta no meio da rota: é a mudança maior.
 3. **Limite de ganho mínimo**: só propor nova ordem se ela economizar, por exemplo, 5 minutos ou mais, para não mudar a rota do entregador à toa.
-4. **Aviso e confirmação do entregador** quando a rota dele muda. A diretriz pede isso (§16). Ainda não existe: a tela do entregador só mostra a ordem nova.
+4. **Rota mudada e ainda não confirmada pelo entregador:** deve bloquear algo (por exemplo, uma nova aplicação) ou só ficar visível no painel?
+
+## Exigido pela diretriz, ainda não feito
+- **Aviso e confirmação do entregador** quando a rota dele muda (§16). Hoje, **aplicar uma proposta muda a ordem das paradas de quem está na rua sem avisá-lo**: a tela dele só passa a mostrar a ordem nova. Até o aviso existir, quem aplica deve avisar o entregador por conta própria.
+
+## Limitação conhecida
+- Com partida "a caminho", os horários das paradas planejadas contam como se o entregador já estivesse no endereço congelado. Ficam de fora o resto do trajeto até lá e os 3 minutos de atendimento dessa entrega. **Os horários saem menores que o real.** A tela diz "estimado", mas eles tendem a ser otimistas.
 
 ## Verificado
 - Motor Python: 17 testes (inclui partir do nó do entregador, com a melhor ordem possível, e entradas inválidas).
@@ -46,4 +52,4 @@
 ## Não verificado (NOT_RUN)
 - Na tela, com o dono logado.
 - Com entregadores reais na rua.
-- Aviso ao entregador (opção 4).
+- Aviso ao entregador (exigido; ainda não feito).

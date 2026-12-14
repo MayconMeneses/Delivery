@@ -216,7 +216,8 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. Dono: decidir D-06 (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
+0. **Próximo item exigido (§16):** avisar o entregador quando a rota dele muda e registrar a confirmação (hoje a ordem muda sem aviso). Desenho pequeno: hora da confirmação na revisão da rota, faixa "sua rota mudou" com OK na tela dele, "aguardando confirmação" no painel; bloquear algo ou não é decisão do dono (D-06).
+1. Dono: decidir D-06 (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
