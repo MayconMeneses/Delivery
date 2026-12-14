@@ -41,6 +41,24 @@ func (s *server) routingRoutes(mux *http.ServeMux) {
 				return routing.Apply(ctx, tx, p.UserID, r.PathValue("id"))
 			})
 	})
+	s.handle(mux, "GET", "/api/v1/routes/active", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.RoutesPlan), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return routing.ActiveRoutes(ctx, tx)
+		})
+	})
+	// Entregador: a rota mudou e ele ainda não confirmou que viu.
+	s.handle(mux, "GET", "/api/v1/courier/route-notice", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.DeliveriesCourierOps), func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+			n, err := routing.PendingNotice(ctx, tx, p.UserID)
+			return map[string]any{"pending": n}, err
+		})
+	})
+	s.handle(mux, "POST", "/api/v1/courier/routes/{id}/acknowledge", func(w http.ResponseWriter, r *http.Request) {
+		s.command(w, r, one(access.DeliveriesCourierOps), "route.acknowledge", nil, http.StatusOK,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return routing.Acknowledge(ctx, tx, p.UserID, r.PathValue("id"))
+			})
+	})
 }
 
 // createPlan: retrato numa transação curta, cálculo fora de transação e gravação no comando

@@ -78,6 +78,27 @@ func TestHTTPRoutePlans(t *testing.T) {
 		t.Fatalf("a sequência não chegou ao entregador: %s", r.body)
 	}
 
+	// Rota nova: o entregador vê o aviso e o painel vê que falta confirmar.
+	first := pendingNotice(t, courier, 1)
+	if acks := activeRoutes(t, c); len(acks) != 1 || acks[0].AcknowledgedAt != nil {
+		t.Fatalf("painel: %+v", acks)
+	}
+	ack := "/api/v1/courier/routes/" + first + "/acknowledge"
+	expect(t, c.do("POST", ack, nil, ids.New(), nil), 404, "rota de outro (o dono não é o entregador)")
+	expect(t, courier.do("POST", "/api/v1/courier/routes/"+ids.New()+"/acknowledge", nil, ids.New(), nil), 404, "rota inexistente")
+	expect(t, courier.do("POST", ack, nil, ids.New(), nil), 200, "confirmar")
+	expect(t, courier.do("POST", ack, nil, ids.New(), nil), 200, "confirmar de novo")
+	pendingNotice(t, courier, 0)
+	acks := activeRoutes(t, c)
+	if len(acks) != 1 || acks[0].AcknowledgedAt == nil {
+		t.Fatalf("painel depois da confirmação: %+v", acks)
+	}
+	confirmedAt := *acks[0].AcknowledgedAt
+	expect(t, courier.do("POST", ack, nil, ids.New(), nil), 200, "confirmar outra vez")
+	if again := activeRoutes(t, c); !again[0].AcknowledgedAt.Equal(confirmedAt) {
+		t.Fatal("repetir a confirmação mudou a hora gravada")
+	}
+
 	// Na rua com duas entregas, uma já a caminho: a proposta mostra de onde parte e o que fica congelado.
 	var second string
 	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
@@ -117,4 +138,46 @@ func TestHTTPRoutePlans(t *testing.T) {
 		t.Fatalf("rota de quem está na rua: %s", r.body)
 	}
 	expect(t, c.do("POST", plans+"/"+plan.ID+"/apply", nil, ids.New(), nil), 200, "aplicar com entregador na rua")
+
+	// A ordem mudou (entrou uma entrega): aviso de novo; a revisão antiga não se confirma mais.
+	second2 := pendingNotice(t, courier, 2)
+	expect(t, courier.do("POST", ack, nil, ids.New(), nil), 409, "confirmar revisão substituída")
+	expect(t, courier.do("POST", "/api/v1/courier/routes/"+second2+"/acknowledge", nil, ids.New(), nil), 200, "confirmar a nova")
+
+	// Recalcular sem mudar nada para ele: nova revisão, sem aviso.
+	r = c.do("POST", plans, map[string]any{}, ids.New(), nil)
+	expect(t, r, 201, "recalcular igual")
+	r.json(t, &plan)
+	expect(t, c.do("POST", plans+"/"+plan.ID+"/apply", nil, ids.New(), nil), 200, "aplicar igual")
+	pendingNotice(t, courier, 0)
+	if acks := activeRoutes(t, c); len(acks) != 1 || acks[0].Revision != 3 || acks[0].AcknowledgedAt == nil {
+		t.Fatalf("rota sem mudança pediu confirmação: %+v", acks)
+	}
+}
+
+// pendingNotice confere o aviso do entregador: revision 0 = nada pendente. Devolve o id da rota.
+func pendingNotice(t *testing.T, courier *client, revision int32) string {
+	t.Helper()
+	r := courier.do("GET", "/api/v1/courier/route-notice", nil, "", nil)
+	expect(t, r, 200, "aviso de rota")
+	var n struct{ Pending *routing.Notice }
+	r.json(t, &n)
+	switch {
+	case revision == 0 && n.Pending != nil:
+		t.Fatalf("aviso inesperado: %s", r.body)
+	case revision == 0:
+		return ""
+	case n.Pending == nil || n.Pending.Revision != revision:
+		t.Fatalf("esperava aviso da revisão %d: %s", revision, r.body)
+	}
+	return n.Pending.RouteID
+}
+
+func activeRoutes(t *testing.T, c *client) []routing.ActiveRoute {
+	t.Helper()
+	r := c.do("GET", "/api/v1/routes/active", nil, "", nil)
+	expect(t, r, 200, "rotas vigentes")
+	var out []routing.ActiveRoute
+	r.json(t, &out)
+	return out
 }

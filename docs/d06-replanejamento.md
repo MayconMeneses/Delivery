@@ -1,6 +1,6 @@
 # D-06: replanejar com entregadores já na rua (política de congelamento)
 
-**Situação:** política **provisória** em uso desde 2026-12-14, a mais conservadora possível. O que vai além dela é decisão do dono (opções no fim).
+**Situação:** política **provisória** em uso desde 2026-12-14, a mais conservadora possível. Em 2026-12-14 o dono pediu para mantê-la por enquanto; as opções do fim seguem em aberto.
 
 ## O que a diretriz já fixa (não depende de decisão)
 - Entrega coletada não muda de entregador sozinha; transferir exige fluxo próprio (invariante 5).
@@ -32,8 +32,14 @@
 3. **Limite de ganho mínimo**: só propor nova ordem se ela economizar, por exemplo, 5 minutos ou mais, para não mudar a rota do entregador à toa.
 4. **Rota mudada e ainda não confirmada pelo entregador:** deve bloquear algo (por exemplo, uma nova aplicação) ou só ficar visível no painel?
 
-## Exigido pela diretriz, ainda não feito
-- **Aviso e confirmação do entregador** quando a rota dele muda (§16). Hoje, **aplicar uma proposta muda a ordem das paradas de quem está na rua sem avisá-lo**: a tela dele só passa a mostrar a ordem nova. Até o aviso existir, quem aplica deve avisar o entregador por conta própria.
+## Aviso e confirmação do entregador (§16), feito em 2026-12-14
+- Cada revisão de rota guarda a hora em que o entregador confirmou (`acknowledged_at`; vazio = pendente).
+- A tela do entregador mostra "Sua rota mudou às HH:MM" (ou "Você tem uma rota nova") com o botão **Entendi**.
+- O painel mostra, em Rotas, quem ainda não confirmou.
+- Recalcular sem mudar a ordem das entregas abertas dele cria a revisão já confirmada: não há o que avisar.
+- Confirmar uma revisão já substituída dá 409; repetir a confirmação não muda a hora gravada.
+- **Nada é bloqueado** por falta de confirmação (opção 4 acima, decisão do dono).
+- O aviso só aparece quando a tela dele recarrega (a cada 20 s, com o app aberto). Não há notificação no celular com o app fechado: isso depende de notificações push, que ainda não existem.
 
 ## Limitação conhecida
 - Com partida "a caminho", os horários das paradas planejadas contam como se o entregador já estivesse no endereço congelado. Ficam de fora o resto do trajeto até lá e os 3 minutos de atendimento dessa entrega. **Os horários saem menores que o real.** A tela diz "estimado", mas eles tendem a ser otimistas.
@@ -52,4 +58,4 @@
 ## Não verificado (NOT_RUN)
 - Na tela, com o dono logado.
 - Com entregadores reais na rua.
-- Aviso ao entregador (exigido; ainda não feito).
+- Aviso ao entregador na tela, com o entregador e o despachante logados.

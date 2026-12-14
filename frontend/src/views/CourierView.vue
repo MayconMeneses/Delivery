@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import TaskCard from '../components/TaskCard.vue'
-import { api, ApiError, type Courier, type CourierTask } from '../lib/api'
+import { api, ApiError, type Courier, type CourierTask, type RouteNotice } from '../lib/api'
+import { noticeText } from '../lib/routes'
 import { withIntent } from '../lib/intent'
 import { timeHM } from '../lib/format'
 import { courierStatus, label } from '../lib/labels'
@@ -14,15 +15,17 @@ const error = ref('')
 const notice = ref('')
 const busy = ref(false)
 const updatedAt = ref<Date | null>(null)
+const routeNotice = ref<RouteNotice | null>(null)
 
 async function load() {
   try {
-    const [t, c] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
+    const [t, c, n] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
       if (e instanceof ApiError && e.status === 404) return null
       throw e
-    })])
+    }), api.routeNotice()])
     tasks.value = t
     courier.value = c
+    routeNotice.value = n.pending
     error.value = ''
     updatedAt.value = new Date()
   } catch (e) {
@@ -45,6 +48,23 @@ async function toggle() {
   } finally {
     busy.value = false
   }
+}
+
+async function acknowledge() {
+  const n = routeNotice.value
+  if (!n) return
+  busy.value = true
+  error.value = ''
+  try {
+    await withIntent(`route-ack:${n.route_id}`, (k) => api.acknowledgeRoute(n.route_id, k))
+    routeNotice.value = null
+  } catch (e) {
+    // 409: a rota mudou de novo; a recarga abaixo traz o aviso da nova.
+    if (!(e instanceof ApiError && e.isConflict)) error.value = e instanceof Error ? e.message : 'Falha ao confirmar.'
+  } finally {
+    busy.value = false
+  }
+  void load()
 }
 
 function changed(message?: string) {
@@ -73,6 +93,10 @@ onBeforeUnmount(() => clearInterval(timer))
       </button>
     </div>
 
+    <div v-if="routeNotice" class="alert alert-warn row" role="alert">
+      <span class="grow">{{ noticeText(routeNotice) }}</span>
+      <button class="btn btn-primary" type="button" :disabled="busy" @click="acknowledge">Entendi</button>
+    </div>
     <p v-if="notice" class="alert alert-ok" role="status">{{ notice }}</p>
     <p v-if="error" class="alert alert-error" role="alert">
       {{ error }} <button class="btn-link" type="button" @click="load">Tentar de novo</button>

@@ -138,6 +138,10 @@ export interface RoutePlan {
   unallocated: { delivery_id: string; reason: string }[]
 }
 
+/** Rota vigente ainda não confirmada pelo entregador. */
+export interface RouteNotice { route_id: string; revision: number; created_at: string }
+export interface ActiveRoute { courier_id: string; route_id: string; revision: number; created_at: string; acknowledged_at: string | null }
+
 export interface OrderItemInput { description: string; quantity: number; unit_price_cents: number }
 
 /** Erro da API no formato RFC 9457. status 0 = falha de rede. */
@@ -249,6 +253,10 @@ export const api = {
   setCourierStatus: (id: string, status: string, key: string) =>
     request<Courier>('POST', `/api/v1/couriers/${enc(id)}/status`, { status }, key),
   tasks: () => request<CourierTask[]>('GET', '/api/v1/courier/tasks'),
+  routeNotice: () => request<{ pending: RouteNotice | null }>('GET', '/api/v1/courier/route-notice'),
+  acknowledgeRoute: (id: string, key: string) =>
+    request<{ route_id: string; revision: number; acknowledged_at: string }>('POST', `/api/v1/courier/routes/${enc(id)}/acknowledge`, undefined, key),
+  activeRoutes: () => request<ActiveRoute[]>('GET', '/api/v1/routes/active'),
   step: (deliveryId: string, step: 'pickup' | 'depart' | 'complete', expected_version: number, key: string) =>
     request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, { expected_version }, key),
   fail: (deliveryId: string, reason: string, expected_version: number, key: string) =>
