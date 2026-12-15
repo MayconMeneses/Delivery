@@ -687,6 +687,7 @@ paths:
               additionalProperties: false
               properties:
                 max_stops_per_courier: { type: integer, minimum: 0, maximum: 20, description: 0 usa o padrão }
+                reason: { type: string, maxLength: 200, description: "Por que replanejar agora; vazio = \"replanejamento manual\"" }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "201":
@@ -1175,7 +1176,7 @@ components:
     RoutePlan:
       type: object
       additionalProperties: false
-      required: [id, status, solver_status, engine, engine_version, estimate_method, origin, params, routes, unallocated, metrics, created_at, applied_at]
+      required: [id, status, solver_status, engine, engine_version, estimate_method, origin, params, routes, unallocated, metrics, created_at, applied_at, reason, changes]
       properties:
         id: { type: string, format: uuid }
         status: { type: string, enum: [proposed, failed, applied] }
@@ -1240,3 +1241,19 @@ components:
             time_limit_hit: { type: boolean }
         created_at: { type: string, format: date-time }
         applied_at: { type: [string, "null"], format: date-time }
+        reason: { type: string, description: Motivo do replanejamento }
+        changes:
+          type: array
+          description: O que cada rota proposta muda na rota vigente do entregador
+          items:
+            type: object
+            additionalProperties: false
+            required: [courier_id, had_route, added, removed, reordered, current_cost, proposed_cost]
+            properties:
+              courier_id: { type: string, format: uuid }
+              had_route: { type: boolean, description: Ele tinha rota vigente com entregas em aberto }
+              added: { type: array, items: { type: string, format: uuid } }
+              removed: { type: array, items: { type: string, format: uuid } }
+              reordered: { type: boolean }
+              current_cost: { type: [integer, "null"], description: "Custo da ordem vigente no mesmo retrato; null se as entregas não são as mesmas" }
+              proposed_cost: { type: integer }

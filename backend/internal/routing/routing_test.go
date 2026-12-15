@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/rand"
+	"sync"
 	"testing"
 	"time"
 
@@ -292,6 +293,42 @@ func TestPlannerOneRunPerTenant(t *testing.T) {
 	pl.Solver = Heuristic{}
 	if s, err := pl.Run(context.Background(), "a", &p); err != nil || s.Status != SolverFeasible {
 		t.Fatalf("não liberou depois: %v", err)
+	}
+}
+
+// Nenhum estabelecimento monopoliza o motor: além de um cálculo por estabelecimento,
+// há um teto global; quem chega com o teto cheio é recusado, e a vaga volta ao terminar.
+func TestPlannerGlobalLimit(t *testing.T) {
+	var started sync.WaitGroup
+	release := make(chan struct{})
+	pl := NewPlanner()
+	pl.Solver = fakeSolver(func(ctx context.Context, p Problem) (Solution, error) {
+		started.Done()
+		<-release
+		return Heuristic{}.Solve(ctx, p)
+	})
+	var done sync.WaitGroup
+	started.Add(maxParallel)
+	done.Add(maxParallel)
+	for i := range maxParallel {
+		go func() {
+			defer done.Done()
+			p := problemWith(1, 2, 5, 1)
+			if _, err := pl.Run(context.Background(), fmt.Sprintf("t%d", i), &p); err != nil {
+				t.Errorf("cálculo %d: %v", i, err)
+			}
+		}()
+	}
+	started.Wait()
+	p := problemWith(1, 2, 5, 1)
+	if _, err := pl.Run(context.Background(), "outro", &p); !errors.Is(err, apperr.ErrConflict) {
+		t.Fatalf("passou do teto global: %v", err)
+	}
+	close(release)
+	done.Wait()
+	pl.Solver = Heuristic{}
+	if _, err := pl.Run(context.Background(), "outro", &p); err != nil {
+		t.Fatalf("a vaga não voltou: %v", err)
 	}
 }
 

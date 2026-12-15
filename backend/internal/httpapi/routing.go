@@ -93,6 +93,6 @@ func (s *server) createPlan(w http.ResponseWriter, r *http.Request) {
 	}
 	s.command(w, r, one(access.RoutesPlan), "route_plan.create", in, http.StatusCreated,
 		func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
-			return routing.Store(ctx, tx, p.UserID, *prob, sol)
+			return routing.Store(ctx, tx, p.UserID, in.NormalReason(), *prob, sol)
 		})
 }

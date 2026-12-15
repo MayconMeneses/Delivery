@@ -42,6 +42,13 @@
 - **Nada é bloqueado** por falta de confirmação (opção 4 acima, decisão do dono).
 - O aviso só aparece quando a tela dele recarrega (a cada 20 s, com o app aberto). Não há notificação no celular com o app fechado: isso depende de notificações push, que ainda não existem.
 
+## Controle de frequência (o que já existe)
+- Replanejar é só manual: alguém clica em "Calcular rotas" e depois em "Aplicar".
+- Um cálculo por estabelecimento de cada vez.
+- Antes de aplicar, a tela mostra o motivo, o que muda para cada entregador e o ganho estimado, quando dá para comparar.
+- Rota recalculada sem mudança na ordem não gera aviso ao entregador.
+- Não há limite de ganho mínimo nem intervalo mínimo entre aplicações: é a opção 3, decisão do dono.
+
 ## Limitação conhecida
 - Com partida "a caminho", os horários das paradas planejadas contam como se o entregador já estivesse no endereço congelado. Ficam de fora o resto do trajeto até lá e os 3 minutos de atendimento dessa entrega. **Os horários saem menores que o real.** A tela diz "estimado", mas eles tendem a ser otimistas.
 

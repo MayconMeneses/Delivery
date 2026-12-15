@@ -1,10 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { RoutePlan } from './api'
-import { formatDistance, formatMinutes, noticeText, planMessage, startLabel } from './routes'
+import { changeText, formatDistance, formatMinutes, noticeText, planMessage, startLabel } from './routes'
 
 const plan = (solver_status: string, routes: RoutePlan['routes'] = []) => ({ solver_status, routes }) as RoutePlan
 
 describe('rotas', () => {
+  it('resumo da mudança só mostra ganho quando é comparável', () => {
+    const base = { courier_id: 'c', had_route: true, added: [], removed: [], reordered: true, current_cost: 1500, proposed_cost: 900 }
+    expect(changeText({ ...base, had_route: false })).toBe('Rota nova.')
+    expect(changeText(base)).toBe('Ordem alterada; ganho estimado: cerca de 10 min de espera somada dos clientes.')
+    expect(changeText({ ...base, reordered: false, current_cost: 900 })).toBe('Mesma ordem; sem ganho estimado.')
+    expect(changeText({ ...base, added: ['a', 'b'], removed: ['x'], current_cost: null }))
+      .toBe('Entram 2, sai 1, ordem alterada; ganho não comparável (as entregas mudaram).')
+  })
+
   it('aviso ao entregador diferencia rota nova de rota mudada', () => {
     const at = '2026-12-14T15:07:00-03:00'
     expect(noticeText({ route_id: 'r', revision: 1, created_at: at })).toMatch(/rota nova/)

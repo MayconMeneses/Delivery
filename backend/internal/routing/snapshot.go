@@ -2,7 +2,9 @@ package routing
 
 import (
 	"context"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,6 +16,16 @@ import (
 // PlanInput são as escolhas de quem pede o cálculo.
 type PlanInput struct {
 	MaxStopsPerCourier int `json:"max_stops_per_courier"` // 0 = padrão
+	// Reason: por que replanejar agora (vazio = DefaultReason). Fica com a proposta, não vai ao motor.
+	Reason string `json:"reason"`
+}
+
+// NormalReason limpa o motivo e aplica o padrão.
+func (in PlanInput) NormalReason() string {
+	if r := strings.TrimSpace(in.Reason); r != "" {
+		return r
+	}
+	return DefaultReason
 }
 
 type openDelivery struct {
@@ -39,6 +51,9 @@ func Snapshot(ctx context.Context, tx pgx.Tx, in PlanInput) (*Problem, error) {
 	}
 	if in.MaxStopsPerCourier < 1 || in.MaxStopsPerCourier > maxStops {
 		return nil, apperr.New(apperr.ErrInvalid, "paradas por entregador deve ficar entre 1 e %d", maxStops)
+	}
+	if utf8.RuneCountInString(in.NormalReason()) > 200 {
+		return nil, apperr.New(apperr.ErrInvalid, "o motivo deve ter no máximo 200 caracteres")
 	}
 	origin, err := GetOrigin(ctx, tx)
 	if err != nil {
@@ -66,6 +81,13 @@ func Snapshot(ctx context.Context, tx pgx.Tx, in PlanInput) (*Problem, error) {
 	}
 	if p.Couriers, err = freeCouriers(ctx, tx, onRoute, held); err != nil {
 		return nil, err
+	}
+	current, err := currentOrders(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range p.Couriers {
+		p.Couriers[i].Current = current[p.Couriers[i].ID]
 	}
 	plannable := map[string]bool{}
 	for _, c := range p.Couriers {

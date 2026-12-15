@@ -87,6 +87,9 @@ type Courier struct {
 	Start     string `json:"start,omitempty"`
 	// Frozen: entregas a caminho (paradas em execução), na ordem de saída. Ficam à frente.
 	Frozen []Held `json:"frozen,omitempty"`
+	// Current: entregas em aberto da rota vigente, na ordem dela. Só para comparar com a
+	// proposta; não vai para o motor.
+	Current []string `json:"current,omitempty"`
 }
 
 // Matrix: nó 0 é a origem; o nó i+1 é o job i; depois, os pontos de partida de Problem.Starts.

@@ -2,6 +2,7 @@ package scenarios
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -47,10 +48,15 @@ func TestHTTPRoutePlans(t *testing.T) {
 	expect(t, c.do("POST", "/api/v1/orders/"+f.order.ID+"/advance", ready, ids.New(), nil), 200, "pronto")
 	expect(t, c.do("POST", plans, map[string]any{"max_stops_per_courier": 99}, ids.New(), nil), 422, "limite absurdo")
 	expect(t, c.do("POST", plans, map[string]any{}, "", nil), 400, "sem chave")
+	expect(t, c.do("POST", plans, map[string]any{"reason": strings.Repeat("a", 201)}, ids.New(), nil), 422, "motivo longo demais")
 	key := ids.New()
 	r = c.do("POST", plans, map[string]any{}, key, nil)
 	expect(t, r, 201, "planejar")
 	r.json(t, &plan)
+	if plan.Reason != routing.DefaultReason || len(plan.Changes) != 1 || plan.Changes[0].HadRoute ||
+		len(plan.Changes[0].Added) != 1 || plan.Changes[0].CurrentCost != nil {
+		t.Fatalf("primeira rota: motivo e diferenças: %s", r.body)
+	}
 	again := c.do("POST", plans, map[string]any{}, key, nil)
 	if string(again.body) != string(r.body) || again.h.Get("Idempotent-Replayed") != "true" {
 		t.Fatalf("reenvio diferente: %s", again.body)
@@ -127,9 +133,13 @@ func TestHTTPRoutePlans(t *testing.T) {
 		_, err = deliveries.Depart(ctx, tx, f.courierUA, first.ID, first.Version)
 		return err
 	})
-	r = c.do("POST", plans, map[string]any{}, ids.New(), nil)
+	r = c.do("POST", plans, map[string]any{"reason": "  pedido novo  "}, ids.New(), nil)
 	expect(t, r, 201, "replanejar com entregador na rua")
 	r.json(t, &plan)
+	if ch := plan.Changes; plan.Reason != "pedido novo" || len(ch) != 1 || !ch[0].HadRoute ||
+		len(ch[0].Added) != 1 || ch[0].Added[0] != second || len(ch[0].Removed) != 0 || ch[0].CurrentCost != nil {
+		t.Fatalf("replanejamento: motivo e diferenças: %s", r.body)
+	}
 	if len(plan.Routes) != 1 {
 		t.Fatalf("%s", r.body)
 	}
@@ -148,6 +158,10 @@ func TestHTTPRoutePlans(t *testing.T) {
 	r = c.do("POST", plans, map[string]any{}, ids.New(), nil)
 	expect(t, r, 201, "recalcular igual")
 	r.json(t, &plan)
+	if ch := plan.Changes; len(ch) != 1 || len(ch[0].Added)+len(ch[0].Removed) != 0 || ch[0].Reordered ||
+		ch[0].CurrentCost == nil || *ch[0].CurrentCost != ch[0].ProposedCost {
+		t.Fatalf("recálculo sem mudança: %s", r.body)
+	}
 	expect(t, c.do("POST", plans+"/"+plan.ID+"/apply", nil, ids.New(), nil), 200, "aplicar igual")
 	pendingNotice(t, courier, 0)
 	if acks := activeRoutes(t, c); len(acks) != 1 || acks[0].Revision != 3 || acks[0].AcknowledgedAt == nil {

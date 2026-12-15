@@ -68,7 +68,7 @@ func Apply(ctx context.Context, tx pgx.Tx, actor, planID string) (Plan, error) {
 	}
 	s.status, s.appliedAt = "applied", &at
 	return s.view(), audit.Record(ctx, tx, actor, "route_plan.applied", "route_plan", planID, nil,
-		map[string]any{"routes": s.solution.Routes})
+		map[string]any{"routes": s.solution.Routes, "reason": s.reason, "changes": s.changes})
 }
 
 // lockAndCheck trava entregadores, pedidos e entregas das rotas e compara com o retrato.

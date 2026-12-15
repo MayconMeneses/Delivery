@@ -1,5 +1,5 @@
 // Textos e contas da tela de rotas (o cálculo em si é do servidor).
-import type { RouteNotice, RoutePlan } from './api'
+import type { RouteChange, RouteNotice, RoutePlan } from './api'
 import { timeHM } from './format'
 
 export const unallocatedReason: Record<string, string> = {
@@ -18,6 +18,22 @@ export const startLabel: Record<string, string> = {
   origin: 'Já na rua. Horários contados a partir do estabelecimento (estimado).',
   in_execution: 'Já na rua. Horários contados a partir da entrega a caminho (estimado).',
   last_delivered: 'Já na rua. Horários contados a partir da última entrega concluída (estimado).',
+}
+
+/** Resumo do que a proposta muda na rota de um entregador. Ganho só quando é comparável. */
+export function changeText(c: RouteChange): string {
+  if (!c.had_route) return 'Rota nova.'
+  const parts: string[] = []
+  if (c.added.length) parts.push(`entra${c.added.length > 1 ? 'm' : ''} ${c.added.length}`)
+  if (c.removed.length) parts.push(`sai${c.removed.length > 1 ? 'em' : ''} ${c.removed.length}`)
+  parts.push(c.reordered ? 'ordem alterada' : 'mesma ordem')
+  let gain = 'ganho não comparável (as entregas mudaram)'
+  if (c.current_cost !== null) {
+    const min = Math.round((c.current_cost - c.proposed_cost) / 60)
+    gain = min > 0 ? `ganho estimado: cerca de ${min} min de espera somada dos clientes` : 'sem ganho estimado'
+  }
+  const text = parts.join(', ')
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}; ${gain}.`
 }
 
 /** Texto da faixa do entregador quando a rota é nova ou mudou. */

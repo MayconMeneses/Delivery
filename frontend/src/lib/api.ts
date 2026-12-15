@@ -136,6 +136,19 @@ export interface RoutePlan {
     stops: { delivery_id: string; leg_m: number; arrival_s: number }[]
   }[]
   unallocated: { delivery_id: string; reason: string }[]
+  reason: string
+  changes: RouteChange[]
+}
+
+/** O que a proposta muda na rota vigente de um entregador. Custos na mesma conta do cálculo. */
+export interface RouteChange {
+  courier_id: string
+  had_route: boolean
+  added: string[]
+  removed: string[]
+  reordered: boolean
+  current_cost: number | null
+  proposed_cost: number
 }
 
 /** Rota vigente ainda não confirmada pelo entregador. */
@@ -245,8 +258,8 @@ export const api = {
   establishmentLocation: () => request<{ location: EstablishmentLocation | null }>('GET', '/api/v1/establishment/location'),
   setEstablishmentLocation: (l: { lat: number; lng: number; return_to_origin: boolean; expected_version: number }) =>
     request<{ location: EstablishmentLocation }>('PUT', '/api/v1/establishment/location', l),
-  createRoutePlan: (max_stops_per_courier: number, key: string) =>
-    request<RoutePlan>('POST', '/api/v1/route-plans', { max_stops_per_courier }, key),
+  createRoutePlan: (max_stops_per_courier: number, reason: string, key: string) =>
+    request<RoutePlan>('POST', '/api/v1/route-plans', { max_stops_per_courier, reason }, key),
   applyRoutePlan: (id: string, key: string) => request<RoutePlan>('POST', `/api/v1/route-plans/${enc(id)}/apply`, undefined, key),
 
   myCourier: () => request<Courier>('GET', '/api/v1/courier/me'),
