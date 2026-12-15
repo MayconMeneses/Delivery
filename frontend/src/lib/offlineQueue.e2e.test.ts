@@ -27,6 +27,7 @@ function device() {
 
 const owner = device()
 const courier = device()
+const created: string[] = []
 const as = async <T>(d: ReturnType<typeof device>, fn: () => Promise<T>) => { d.use(); return fn() }
 
 async function readyDeliveryForCourier(courierId: string) {
@@ -42,6 +43,7 @@ async function readyDeliveryForCourier(courierId: string) {
     customer_id: customerId, address_id: addresses[0]!.id, delivery_fee_cents: 0, payment_method: 'pix',
     items: [{ description: 'Teste fila offline', quantity: 1, unit_price_cents: 100 }],
   }, newKey()))
+  created.push(o.id)
   const deliveryId = o.delivery_id!
   for (const to of ['preparing', 'ready']) o = await as(owner, () => api.advanceOrder(o.id, to, o.version, newKey()))
   const d = await as(owner, () => api.assign(deliveryId, courierId, 1, newKey()))
@@ -51,7 +53,15 @@ async function readyDeliveryForCourier(courierId: string) {
 describe.skipIf(!base || !password)('fila offline contra a API real', () => {
   let who: Who
   let courierId = ''
-  afterAll(() => setFetch((...a) => fetch(...a)))
+  // Não deixa pedidos de teste abertos no painel: cancela o que ainda não terminou.
+  afterAll(async () => {
+    const board = await as(owner, () => api.board()).catch(() => [])
+    for (const o of board) {
+      if (!created.includes(o.id)) continue
+      await as(owner, () => api.cancelOrder(o.id, 'fim do teste da fila offline', o.version, newKey())).catch(() => {})
+    }
+    setFetch((...a) => fetch(...a))
+  })
 
   it('prepara: login do dono e do entregador', async () => {
     await as(owner, () => api.login('dono@demo.invalid', password))

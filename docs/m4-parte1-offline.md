@@ -61,5 +61,18 @@ Erro encontrado e corrigido no navegador: o servidor responde `Vary: Origin` e o
 com Origin, então o cache não casava e o app ficava em branco sem rede. O service worker passou a ignorar
 o Vary (arquivos com hash no nome). A versão do cache agora cobre também o código do service worker.
 
+Correções depois da revisão (mesmo dia):
+- Rede que conecta mas não responde prendia a fila e o botão. Agora o envio da fila desiste em 15 s
+  (vira "sem conexão" e tenta depois) e a tela espera no máximo 4 s antes de mostrar "registrado no
+  aparelho". Testes em `courierQueue.test.ts`, com as duas mutações pegas.
+- Sair sem rede não encerrava a sessão no servidor (o cookie continuaria valendo). Agora o app avisa que
+  é preciso conexão para sair e não apaga nada.
+- O teste de integração cancela os pedidos que criou; os 5 que ficaram abertos nas primeiras execuções
+  foram cancelados.
+
+Conferido no código: só a atribuição, os passos do entregador e o cancelamento mudam a versão da entrega
+(replanejar rota não muda). Uma recusa 409 na fila significa mudança real feita pela loja. Uma chave de
+idempotência repetida durante o processamento espera a primeira transação e recebe a mesma resposta.
+
 Não verificado: instalação num celular de verdade, comportamento com o app fechado e limites de
 armazenamento do navegador do aparelho.
