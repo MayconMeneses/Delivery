@@ -53,6 +53,7 @@ type courierStep struct {
 
 func (s *server) routes(mux *http.ServeMux) {
 	s.handle(mux, "GET", "/healthz", s.health)
+	s.handle(mux, "GET", "/api/v1/events", s.events)
 	s.handle(mux, "GET", "/api/v1/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
 		_, _ = w.Write(s.cfg.OpenAPI)

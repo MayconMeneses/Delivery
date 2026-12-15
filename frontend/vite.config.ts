@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       strictPort: true,
       proxy: {
-        '/api': { target },
+        '/api': { target, ws: true },
         '/healthz': { target },
       },
     },
@@ -40,7 +40,7 @@ export default defineConfig(({ mode }) => {
       port: 4173,
       strictPort: true,
       proxy: {
-        '/api': { target },
+        '/api': { target, ws: true },
         '/healthz': { target },
       },
     },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
+import { useLive } from '../lib/live'
 import OrderCard from '../components/OrderCard.vue'
 import NewOrderForm from '../components/NewOrderForm.vue'
 import ObservationReview from '../components/ObservationReview.vue'
@@ -65,13 +66,9 @@ function created(message: string) {
   changed(message)
 }
 
-// Atualização periódica enquanto a aba está visível (tempo real chega no M2).
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  void load()
-  timer = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 15000)
-})
-onBeforeUnmount(() => clearInterval(timer))
+// Tempo real: recarrega a cada aviso; sem o canal, consulta a cada 15 s.
+useLive(() => void load(), 15000)
+onMounted(() => { void load() })
 </script>
 
 <template>

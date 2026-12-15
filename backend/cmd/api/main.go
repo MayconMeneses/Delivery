@@ -13,6 +13,8 @@ package main
 import (
 	"context"
 	"errors"
+	"github.com/delivery/backend/internal/live"
+	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"net/http"
 	"os"
@@ -74,6 +76,10 @@ func main() {
 		planner.Matrix = routing.WithReserve{Primary: osrm, Reserve: routing.StraightLine{}, Log: log}
 	}
 
+	// Tempo real (§17): uma conexão própria escuta os avisos do banco (LISTEN não cabe no pool).
+	hub := live.NewHub(log)
+	go hub.Listen(ctx, func(ctx context.Context) (*pgx.Conn, error) { return pgx.Connect(ctx, dsn) })
+
 	h := httpapi.New(httpapi.Config{
 		Planner:        planner,
 		Auth:           auth.New(pool),
@@ -83,6 +89,7 @@ func main() {
 		Health:         pool.Ping,
 		OpenAPI:        api.OpenAPI,
 		Logger:         log,
+		Live:           hub,
 	})
 	srv := &http.Server{
 		Addr: addr, Handler: h,
@@ -93,6 +100,7 @@ func main() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		hub.Close() // conexões WebSocket não entram no Shutdown: encerra-as aqui
 		_ = srv.Shutdown(shutdown)
 	}()
 	log.Info("api ouvindo", "addr", addr)

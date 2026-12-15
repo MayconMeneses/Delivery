@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/delivery/backend/internal/live"
 	"io"
 	"log/slog"
 	"net"
@@ -49,6 +50,10 @@ type Config struct {
 	Geocoder lai.Provider
 	// Planner calcula rotas; nil = padrão (estimativa em linha reta, sem rede).
 	Planner *routing.Planner
+	// Live distribui os avisos em tempo real; nil = canal indisponível (503).
+	Live *live.Hub
+	// LiveRecheck: de quanto em quanto tempo o canal confere a sessão; 0 = 60 s.
+	LiveRecheck time.Duration
 }
 
 type server struct{ cfg Config }

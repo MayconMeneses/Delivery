@@ -230,8 +230,9 @@ func Fail(ctx context.Context, tx pgx.Tx, actorUserID, deliveryID string, expect
 // CancelForOrder cancela a entrega de um pedido cancelado. Depois da coleta, recusa:
 // a custódia exige fluxo explícito de devolução (invariante 5).
 func CancelForOrder(ctx context.Context, tx pgx.Tx, actor, orderID string) error {
-	var id, status string
-	err := tx.QueryRow(ctx, `SELECT id, status FROM app.deliveries WHERE order_id = $1 FOR UPDATE`, orderID).Scan(&id, &status)
+	var id, status, courierID string
+	err := tx.QueryRow(ctx, `SELECT id, status, coalesce(courier_id::text, '') FROM app.deliveries WHERE order_id = $1 FOR UPDATE`, orderID).
+		Scan(&id, &status, &courierID)
 	if err != nil {
 		return apperr.FromDB(err)
 	}
@@ -246,7 +247,12 @@ func CancelForOrder(ctx context.Context, tx pgx.Tx, actor, orderID string) error
 		 WHERE delivery_id = $1 AND ended_at IS NULL`, id); err != nil {
 		return apperr.FromDB(err)
 	}
-	return audit.Record(ctx, tx, actor, "delivery.cancelled", "delivery", id, map[string]string{"status": status}, nil)
+	// courier_id no registro: o aviso em tempo real chega ao entregador que tinha a entrega.
+	before := map[string]string{"status": status}
+	if courierID != "" {
+		before["courier_id"] = courierID
+	}
+	return audit.Record(ctx, tx, actor, "delivery.cancelled", "delivery", id, before, nil)
 }
 
 func contains(list []string, v string) bool {
