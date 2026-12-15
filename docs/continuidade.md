@@ -215,6 +215,12 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Tela: campo "Motivo (opcional)" e, em cada rota proposta, o resumo do que muda.
 - Teste novo do teto global de cálculos simultâneos (`TestPlannerGlobalLimit`).
 
+## Feito em 2026-12-14 (M3: motor de rotas em contêiner com limites)
+- Download autorizado pelo dono: imagem `python:3.14-slim`, fixada por digest em `solver/Dockerfile`; pacotes conferidos por hash.
+- Serviço `solver` no compose (perfil `rotas`): 2 CPUs, 768 MiB sem swap, 64 processos, só leitura, sem root, sem capacidades, porta só em 127.0.0.1. Token lido de `deploy/dev-solver.local.env`.
+- **Verificado:** limites conferidos dentro do contêiner (cgroup); API calcula com OR-Tools pelo contêiner; testes do motor real contra o contêiner (PASS; pico de 110 MiB); falta de memória forçada (100 MiB): processo de cálculo morto, heurística assumiu e o motor se recuperou.
+- O processo solto do motor (`.venv`) foi substituído pelo contêiner no ambiente de desenvolvimento.
+
 ## Relatório de aceite do M3 (2026-12-14)
 
 Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação, aplicação concorrente e replanejamento controlado (detalhes nos §15 e §16).
@@ -237,7 +243,7 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 | Versão, motivo, diferenças e benefício esperado | PASS | `TestChangesAgainstCurrentRoute`, `TestHTTPRoutePlans` (motivo e diferenças nos três cálculos) |
 | Aviso e confirmação do entregador | PASS | `TestHTTPRoutePlans` (aviso, confirmação, repetição, revisão antiga, rota sem mudança, rota cumprida) |
 | Nenhum estabelecimento monopoliza o motor | PASS para concorrência | `TestPlannerOneRunPerTenant`, `TestPlannerGlobalLimit`, `test_busy_answers_503_and_recovers` |
-| Orçamento de CPU e memória do motor Python | **BLOCKED** | o motor roda como processo solto, sem limite de CPU e memória; falta a imagem de contêiner (download não autorizado) |
+| Orçamento de CPU e memória do motor Python | PASS | contêiner `delivery-solver` com 2 CPUs, 768 MiB sem swap e 64 processos; pico medido de 110 MiB nos testes do motor real; com memória apertada (100 MiB) o kernel matou um processo de cálculo, o planejamento usou a heurística e o motor voltou a responder (`TestRealEngineAgainstReference`, `TestRealEngineOnRoute` contra o contêiner) |
 | Controle de frequência e de alterações desnecessárias | PASS parcial | replanejar é só manual (§8); um cálculo por estabelecimento; rota sem mudança não gera aviso; o benefício aparece antes de aplicar. Limite de ganho mínimo é decisão do dono (D-06, opção 3) |
 | OpenAPI | PASS | `TestOpenAPIMatchesRoutes` e validação das respostas em `TestHTTPRoutePlans` |
 
@@ -257,7 +263,7 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 
 **NOT_RUN (não é aprovação):** conferência na tela pelo dono (avisos de distância, rota de quem está na rua, faixa "Entendi", aviso no painel, motivo e diferenças); conferência local de ruas de mão única e de terra; teste com entregadores reais na rua.
 
-**Conclusão:** M3 implementado e validado por testes. **Aceite pendente:** falta a conferência na tela pelo dono e o item BLOCKED (limites de CPU e memória do motor).
+**Conclusão:** M3 implementado e validado por testes. **Aceite pendente:** falta a conferência na tela pelo dono.
 
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
@@ -275,7 +281,7 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. Dono: conferir o M3 na tela e autorizar (ou não) o download da imagem de contêiner do motor, para limitar CPU e memória (item BLOCKED do aceite). Decidir D-06 quando quiser (em 2026-12-14 pediu para manter a política provisória) (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
+0. Dono: conferir o M3 na tela (último item do aceite). Decidir D-06 quando quiser (em 2026-12-14 pediu para manter a política provisória) (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).

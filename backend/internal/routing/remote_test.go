@@ -149,6 +149,14 @@ func TestBestOfSurvivesBadEngine(t *testing.T) {
 // (ou falha, com DELIVERY_REQUIRE_SOLVER=1).
 func realService(t *testing.T) *Remote {
 	t.Helper()
+	// Motor já no ar (ex.: o contêiner com limites de CPU e memória). Token pelo ambiente.
+	if url := os.Getenv("DELIVERY_TEST_SOLVER_URL"); url != "" {
+		r, err := NewRemote(url, os.Getenv("DELIVERY_SOLVER_TOKEN"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
 	dir, _ := filepath.Abs("../../../solver")
 	py := filepath.Join(dir, ".venv", "bin", "python")
 	if runtime.GOOS == "windows" {

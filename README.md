@@ -43,7 +43,16 @@ Variáveis: `DELIVERY_ADDR`, `DELIVERY_COOKIE_SECURE=1` (obrigatório fora de lo
 
 ## Motor de rotas (opcional)
 
-Sem ele, a API calcula rotas com a heurística própria. Python 3.13 ou 3.14:
+Sem ele, a API calcula rotas com a heurística própria.
+
+**Em contêiner (recomendado):** limites de 2 CPUs, 768 MiB e 64 processos, só leitura e sem root.
+Crie `deploy/dev-solver.local.env` (fora do git) com `DELIVERY_SOLVER_TOKEN=<segredo de 32+ caracteres>` e:
+
+```powershell
+docker compose -f deploy/docker-compose.yml --profile rotas up -d --build solver   # 127.0.0.1:8091
+```
+
+**Direto no Python 3.13 ou 3.14** (necessário para os testes do motor):
 
 ```powershell
 cd solver
@@ -55,6 +64,8 @@ $env:DELIVERY_SOLVER_TOKEN="<segredo de 32+ caracteres>"
 ```
 
 Na API, defina `DELIVERY_SOLVER_URL=http://127.0.0.1:8091` e o mesmo `DELIVERY_SOLVER_TOKEN`.
+Os testes do Go sobem o motor pelo `.venv`; para testá-los contra um motor já no ar (o contêiner),
+defina `DELIVERY_TEST_SOLVER_URL` e `DELIVERY_SOLVER_TOKEN`.
 
 ## Distâncias pelas ruas (opcional)
 
