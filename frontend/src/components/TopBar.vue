@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
 import { label, roleLabel } from '../lib/labels'
 import { discardAll, unsent } from '../lib/courierQueue'
 import { forgetSession, me } from '../lib/session'
@@ -14,7 +14,13 @@ async function logout() {
     'Se sair agora, eles serão apagados deste aparelho e a loja não vai saber deles. Sair mesmo assim?')) return
   try {
     await api.logout()
-  } catch { /* sem rede: a sessão expira sozinha no servidor */ }
+  } catch (e) {
+    // Sem rede o servidor não fica sabendo e a sessão continuaria valendo neste aparelho.
+    if (e instanceof ApiError && e.isNetwork) {
+      window.alert('Sem conexão. Para sair, conecte-se à internet e toque em Sair de novo.')
+      return
+    }
+  }
   await discardAll()
   forgetSession()
   await router.replace({ name: 'login' })

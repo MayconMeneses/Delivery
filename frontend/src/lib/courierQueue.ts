@@ -52,12 +52,15 @@ export function sync(): Promise<void> {
   return flushing
 }
 
-/** Registra o passo no aparelho e já tenta enviar. */
+/** Quanto a tela espera pelo envio antes de mostrar "registrado no aparelho". */
+export const RECORD_WAIT_MS = 4000
+
+/** Registra o passo no aparelho e já tenta enviar, sem prender a tela se a rede estiver lenta. */
 export async function record(deliveryId: string, step: Step, serverVersion: number, reason?: string) {
   if (!who) throw new Error('sessão não carregada')
   await store.put(makeCommand(await store.all(), who, deliveryId, step, serverVersion, Date.now(), reason))
   await refresh()
-  await sync()
+  await Promise.race([sync(), new Promise((r) => setTimeout(r, RECORD_WAIT_MS))])
 }
 
 /** O entregador leu a recusa: tira o aviso da tela. */

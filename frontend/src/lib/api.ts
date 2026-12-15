@@ -185,25 +185,29 @@ export function setFetch(f: Fetch) { fetchImpl = f }
 let onUnauthenticated: (() => void) | undefined
 export function setUnauthenticatedHandler(fn: () => void) { onUnauthenticated = fn }
 
-export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string): Promise<T> {
+/** timeoutMs: desiste da chamada depois desse tempo e trata como falta de conexão (status 0). */
+export async function request<T>(method: string, path: string, body?: unknown, idempotencyKey?: string, timeoutMs?: number): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (method !== 'GET' && method !== 'HEAD') headers['X-CSRF-Protection'] = '1'
   if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey
 
+  const offline = () => new ApiError(0, 'network', 'Sem conexão com o servidor. Confira a internet e tente de novo.')
   let res: Response
+  let text: string
   try {
     res = await fetchImpl(path, {
       method,
       headers,
       credentials: 'same-origin',
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     })
+    if (res.status === 204) return undefined as T
+    text = await res.text()
   } catch {
-    throw new ApiError(0, 'network', 'Sem conexão com o servidor. Confira a internet e tente de novo.')
+    throw offline()
   }
-  if (res.status === 204) return undefined as T
-  const text = await res.text()
   let data: unknown = undefined
   if (text) {
     try { data = JSON.parse(text) } catch { data = undefined }
@@ -275,6 +279,7 @@ export const api = {
   fail: (deliveryId: string, reason: string, expected_version: number, key: string) =>
     request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/fail`, { reason, expected_version }, key),
   /** Passo vindo da fila offline: inclui a hora registrada no aparelho (device_at). */
+  // Rede que "conecta" mas não responde não pode prender a fila: desiste em 15 s e tenta depois.
   courierStep: (deliveryId: string, step: 'pickup' | 'depart' | 'complete' | 'fail', body: Record<string, unknown>, key: string) =>
-    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, body, key),
+    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, body, key, 15_000),
 }
