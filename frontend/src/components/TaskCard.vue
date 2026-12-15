@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { api, ApiError, type CourierTask } from '../lib/api'
-import { withIntent } from '../lib/intent'
+import type { CourierTask } from '../lib/api'
+import { commands, record } from '../lib/courierQueue'
+import { effective, type Step } from '../lib/offlineQueue'
 import { addressLine, formatCents, shortId } from '../lib/format'
 import { deliveryStatus, label, paymentMethod } from '../lib/labels'
 import DoorPointButton from './DoorPointButton.vue'
@@ -13,42 +14,46 @@ const busy = ref(false)
 const error = ref('')
 const failing = ref(false)
 const reason = ref('')
+const stepLabel: Record<Step, string> = { pickup: 'coleta', depart: 'saída', complete: 'entrega', fail: 'insucesso' }
 const reasons = ['Cliente ausente', 'Endereço não encontrado', 'Cliente recusou', 'Acesso impedido']
 
-const d = computed(() => props.task.delivery)
+const server = computed(() => props.task.delivery)
+// O que já foi registrado no aparelho conta, mesmo antes de o servidor confirmar.
+const eff = computed(() => effective(server.value.id, server.value.status, server.value.version, commands.value))
+const d = computed(() => ({ ...server.value, status: eff.value.status }))
+const waiting = computed(() => eff.value.waiting.length > 0)
 const a = computed(() => props.task.address)
 const toCollect = computed(() => props.task.payment_status !== 'paid' && props.task.payment_method !== 'prepaid')
 // geo: abre o aplicativo de mapas do aparelho, sem escolher um provedor por nós.
 const mapLink = computed(() => a.value.lat != null && a.value.lng != null
   ? `geo:${a.value.lat},${a.value.lng}?q=${a.value.lat},${a.value.lng}` : '')
 
-async function act(intent: string, run: (k: string) => Promise<unknown>, done: string) {
+// O passo é gravado no aparelho e enviado na hora, se houver rede; senão, assim que ela voltar.
+async function act(s: Step, done: string, why?: string) {
   error.value = ''
   busy.value = true
   try {
-    await withIntent(intent, run)
+    await record(server.value.id, s, server.value.version, why)
     failing.value = false
-    emit('changed', done)
+    const last = commands.value.filter((c) => c.deliveryId === server.value.id).sort((a, b) => b.seq - a.seq)[0]
+    if (last?.state === 'confirmed') emit('changed', done)
+    else if (last?.state === 'rejected') emit('changed')
+    else emit('changed', 'Registrado no aparelho. Será enviado assim que a conexão voltar.')
   } catch (e) {
-    if (e instanceof ApiError && e.isConflict) emit('changed', 'Esta entrega mudou (por exemplo, foi reatribuída). A lista foi atualizada.')
-    else if (e instanceof ApiError && e.status === 404) emit('changed', 'Esta entrega não está mais com você.')
-    else if (e instanceof ApiError && e.isNetwork) error.value = e.message + ' Toque de novo quando a conexão voltar; não será duplicado.'
-    else error.value = e instanceof Error ? e.message : 'Falha inesperada.'
+    error.value = e instanceof Error ? e.message : 'Não foi possível registrar no aparelho.'
   } finally {
     busy.value = false
   }
 }
 
-const step = (s: 'pickup' | 'depart' | 'complete', done: string) =>
-  act(`${s}:${d.value.id}:${d.value.version}`, (k) => api.step(d.value.id, s, d.value.version, k), done)
+const step = (s: 'pickup' | 'depart' | 'complete', done: string) => act(s, done)
 
 function fail() {
   if (!reason.value.trim()) {
     error.value = 'Escolha ou escreva o motivo.'
     return
   }
-  void act(`fail:${d.value.id}:${d.value.version}`, (k) => api.fail(d.value.id, reason.value.trim(), d.value.version, k),
-    'Insucesso registrado. Combine com a loja o retorno do pedido.')
+  void act('fail', 'Insucesso registrado. Combine com a loja o retorno do pedido.', reason.value.trim())
 }
 </script>
 
@@ -58,7 +63,11 @@ function fail() {
       <strong v-if="task.stop_position" class="stop">Parada {{ task.stop_position }}</strong>
       <strong>{{ shortId(d.order_id) }}</strong>
       <span class="badge">{{ label(deliveryStatus, d.status) }}</span>
+      <span v-if="waiting" class="badge pending" title="Registrado no aparelho; o servidor ainda não confirmou">aguardando envio</span>
     </header>
+    <p v-if="waiting" class="muted" role="status">
+      Registrado no aparelho, ainda não confirmado pela loja: {{ eff.waiting.map((c) => stepLabel[c.step]).join(', ') }}.
+    </p>
 
     <div>
       <div class="addr">{{ addressLine(a) }}</div>
@@ -84,7 +93,7 @@ function fail() {
     </template>
     <button v-else-if="d.status === 'picked_up'" class="btn btn-primary btn-big" :disabled="busy" @click="step('depart', 'Boa entrega!')">Saí para entrega</button>
     <template v-else-if="d.status === 'in_transit'">
-      <DoorPointButton :delivery-id="d.id" />
+      <DoorPointButton v-if="!waiting" :delivery-id="d.id" />
       <button class="btn btn-primary btn-big" :disabled="busy" @click="step('complete', 'Entrega concluída.')">Entreguei</button>
       <button v-if="!failing" class="btn btn-danger btn-big" :disabled="busy" @click="failing = true">Não consegui entregar</button>
       <div v-else class="stack">
@@ -112,6 +121,7 @@ function fail() {
 .contact a { font-weight: 700; }
 .pay { margin: 0; padding: .5rem .7rem; border-radius: var(--radius); background: #eef0f3; }
 .pay.collect { background: #fff4e5; color: #7c2d12; }
+.badge.pending { background: #fff4e5; color: #7c2d12; }
 .chip { min-height: 40px; padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; }
 .chip[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
 </style>

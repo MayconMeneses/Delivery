@@ -221,6 +221,13 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Verificado:** limites conferidos dentro do contêiner (cgroup); API calcula com OR-Tools pelo contêiner; testes do motor real contra o contêiner (PASS; pico de 110 MiB); falta de memória forçada (100 MiB): processo de cálculo morto, heurística assumiu e o motor se recuperou.
 - O processo solto do motor (`.venv`) foi substituído pelo contêiner no ambiente de desenvolvimento.
 
+## Feito em 2026-12-14 (M4, parte 1: PWA do entregador e fila offline, §18)
+- Requisitos, desenho e resultado em `docs/m4-parte1-offline.md`.
+- Passos do entregador ficam numa fila no aparelho (IndexedDB) com chave de idempotência própria e versão prevista; enviados em ordem quando há rede; um passo recusado recusa os seguintes da mesma entrega; 401 guarda a fila e pede login; nada com mais de 12 h é enviado.
+- Hora do aparelho (`device_at`) vai só para a auditoria. App instalável, abre sem rede (service worker só com o próprio app, nunca `/api`).
+- **Verificado:** cenários HTTP, testes e mutações da fila, integração com a API real (4/4) e o app abrindo do cache com o servidor desligado. **Não verificado:** a tela do entregador sem rede, que precisa do login do entregador (dono), e o uso num celular.
+- Para testar o build: `.claude/launch.json` tem `frontend-preview` (porta 4173; a API precisa de `DELIVERY_ALLOWED_ORIGINS` com `http://localhost:4173` e o front de `DELIVERY_API_URL` em `frontend/.env.production.local`).
+
 ## Relatório de aceite do M3 (2026-12-14)
 
 Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação, aplicação concorrente e replanejamento controlado (detalhes nos §15 e §16).
@@ -285,4 +292,4 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
-4. Tempo real (§17) e fila offline do entregador (§18) pertencem ao M4 na diretriz, não ao M2.
+4. M4: fila offline e PWA feitas (parte 1). Dono: entrar como entregador no app instalado, registrar passos sem rede e conferir o envio quando a rede volta (único item da parte 1 ainda não visto na tela). Próximas partes do M4: tempo real (§17); financeiro, planos e rastreamento dependem de decisões do dono (D-07 em diante, a abrir).
