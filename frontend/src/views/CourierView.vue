@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
+import { useLive } from '../lib/live'
 import TaskCard from '../components/TaskCard.vue'
 import { api, ApiError, type Courier, type CourierTask, type RouteNotice } from '../lib/api'
 import { noticeText } from '../lib/routes'
@@ -90,16 +91,15 @@ function changed(message?: string) {
   void load()
 }
 
-let timer: ReturnType<typeof setInterval> | undefined
+// Tempo real: recarrega a cada aviso (o load também envia a fila); sem o canal, a cada 20 s.
+useLive(() => void load(), 20000)
 const online = () => void load()
 onMounted(async () => {
   if (me.value) await startQueue({ userId: me.value.user_id, tenantId: me.value.tenant_id })
   void load()
-  timer = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 20000)
   window.addEventListener('online', online)
 })
 onBeforeUnmount(() => {
-  clearInterval(timer)
   window.removeEventListener('online', online)
 })
 </script>

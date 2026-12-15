@@ -228,6 +228,12 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Verificado:** cenários HTTP, testes e mutações da fila, integração com a API real (4/4) e o app abrindo do cache com o servidor desligado. **Não verificado:** a tela do entregador sem rede, que precisa do login do entregador (dono), e o uso num celular.
 - Para testar o build: `.claude/launch.json` tem `frontend-preview` (porta 4173; a API precisa de `DELIVERY_ALLOWED_ORIGINS` com `http://localhost:4173` e o front de `DELIVERY_API_URL` em `frontend/.env.production.local`).
 
+## Feito em 2026-12-15 (M4, parte 2: tempo real, §17)
+- Requisitos, decisões e resultado em `docs/m4-parte2-tempo-real.md`.
+- WebSocket em `/api/v1/events` com `golang.org/x/net/websocket` (já era dependência; nada baixado). Avisos nascem de um gatilho na auditoria com `pg_notify` (só depois do commit) e levam só ids; a tela recarrega pela API. `resync` ao conectar e quando a escuta do banco cai; consulta periódica continua (60 s com o canal ativo).
+- **Verificado:** cenários HTTP com WebSocket de verdade, mutações (origem, estabelecimento, entregador, revogação, cancelamento), binário real por 73 s e pelo proxy do Vite. **Não verificado:** a atualização na tela com login (dono).
+- Observado: `TestRealEngineOnRoute` falhou 2 vezes rodando junto com a suíte inteira (prazo de 2 s do motor local sob carga) e passou 3/3 sozinho. Não tem relação com esta parte; fica registrado.
+
 ## Relatório de aceite do M3 (2026-12-14)
 
 Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação, aplicação concorrente e replanejamento controlado (detalhes nos §15 e §16).
@@ -273,6 +279,7 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 **Conclusão:** M3 implementado e validado por testes. **Aceite pendente:** falta a conferência na tela pelo dono.
 
 ## Decisões técnicas registradas
+- 2026-12-15: avisos em tempo real por `pg_notify` disparado na auditoria, em vez de outbox com fila. Justificativa: o aviso só diz "mudou", o dado vem da API; perda é coberta por `resync` e consulta periódica; o PostgreSQL só entrega depois do commit. Se um dia um consumidor precisar de entrega garantida (ex.: integração externa), aí entra um outbox de verdade.
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
 - O módulo `deliveries` também muda o status do pedido nos passos de entrega (saiu, entregue, insucesso). Isso evita dependência circular com `orders`.
@@ -292,4 +299,4 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
-4. M4: fila offline e PWA feitas (parte 1). Dono: entrar como entregador no app instalado, registrar passos sem rede e conferir o envio quando a rede volta (único item da parte 1 ainda não visto na tela). Próximas partes do M4: tempo real (§17); financeiro, planos e rastreamento dependem de decisões do dono (D-07 em diante, a abrir).
+4. M4: fila offline e PWA feitas (parte 1). Dono: entrar como entregador no app instalado, registrar passos sem rede e conferir o envio quando a rede volta (único item da parte 1 ainda não visto na tela). Tempo real (§17) feito (parte 2); conferir na tela o painel atualizando sozinho. Próximas partes do M4: financeiro, planos e rastreamento dependem de decisões do dono (D-07 em diante, a abrir).

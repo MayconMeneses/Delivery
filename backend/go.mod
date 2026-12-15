@@ -10,6 +10,7 @@ require (
 	github.com/pb33f/libopenapi-validator v0.16.5
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.63.0
 )
 
 require (
@@ -26,7 +27,6 @@ require (
 	github.com/pb33f/jsonschema/v6 v6.0.3 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.2 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
