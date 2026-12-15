@@ -6,7 +6,7 @@ import MarkerPicker from './MarkerPicker.vue'
 import { api, ApiError, type ActiveRoute, type BoardItem, type Courier, type EstablishmentLocation, type RoutePlan } from '../lib/api'
 import { withIntent } from '../lib/intent'
 import { addressLine, shortId, timeHM } from '../lib/format'
-import { formatDistance, formatMinutes, planMessage, startLabel, unallocatedReason } from '../lib/routes'
+import { changeText, formatDistance, formatMinutes, planMessage, startLabel, unallocatedReason } from '../lib/routes'
 import { mapKey, POINT_ZOOM } from '../lib/mapConfig'
 import { can } from '../lib/session'
 
@@ -18,6 +18,7 @@ const loaded = ref(false)
 const origin = ref<EstablishmentLocation | null>(null)
 const marking = ref(false)
 const maxStops = ref(5)
+const reason = ref('')
 const plan = ref<RoutePlan | null>(null)
 const busy = ref(false)
 const error = ref('')
@@ -70,7 +71,8 @@ const saveOrigin = (lat: number, lng: number) => guard(async () => {
 
 const calculate = () => guard(async () => {
   plan.value = null
-  plan.value = await withIntent(`route-plan:${maxStops.value}`, (k) => api.createRoutePlan(maxStops.value, k))
+  const why = reason.value.trim()
+  plan.value = await withIntent(`route-plan:${maxStops.value}:${why}`, (k) => api.createRoutePlan(maxStops.value, why, k))
 })
 
 const apply = () => guard(async () => {
@@ -87,6 +89,7 @@ const apply = () => guard(async () => {
 })
 
 const message = computed(() => (plan.value ? planMessage(plan.value) : ''))
+const change = (courierId: string) => plan.value?.changes.find((c) => c.courier_id === courierId)
 const courierName = (id: string) => props.couriers.find((c) => c.id === id)?.name ?? 'Entregador'
 const order = (deliveryId: string) => props.items.find((i) => i.delivery_id === deliveryId)
 function title(deliveryId: string) {
@@ -140,6 +143,10 @@ const points = computed<MapPoint[]>(() => {
           <label for="max-stops">Paradas por entregador (no máximo)</label>
           <input id="max-stops" v-model.number="maxStops" type="number" min="1" max="20" required />
         </div>
+        <div class="field grow">
+          <label for="plan-reason">Motivo (opcional)</label>
+          <input id="plan-reason" v-model="reason" type="text" maxlength="200" placeholder="replanejamento manual" />
+        </div>
         <button class="btn btn-primary" :disabled="busy">{{ busy && !plan ? 'Calculando…' : 'Calcular rotas' }}</button>
         <button v-if="can('tenant.admin')" class="btn-link" type="button" @click="marking = true">Mudar ponto de saída</button>
       </form>
@@ -157,6 +164,7 @@ const points = computed<MapPoint[]>(() => {
           <div v-for="r in plan.routes" :key="r.courier_id" class="route">
             <h3>{{ courierName(r.courier_id) }}</h3>
             <p class="muted">{{ r.stops.length }} {{ r.stops.length === 1 ? 'parada' : 'paradas' }} · cerca de {{ formatDistance(r.distance_m) }} · {{ formatMinutes(r.duration_s) }}</p>
+            <p v-if="change(r.courier_id)" class="muted">{{ changeText(change(r.courier_id)!) }}</p>
             <p v-if="r.start" class="muted">{{ startLabel[r.start] ?? 'Já na rua.' }} Quem leva cada entrega não muda.</p>
             <ol>
               <li v-for="id in r.frozen ?? []" :key="id">

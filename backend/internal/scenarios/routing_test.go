@@ -76,7 +76,7 @@ func storePlan(t *testing.T, f fixture, spoil func(*routing.Solution)) routing.P
 		if spoil != nil {
 			spoil(&s)
 		}
-		plan, err = routing.Store(ctx, tx, f.ownerID, *p, s)
+		plan, err = routing.Store(ctx, tx, f.ownerID, routing.DefaultReason, *p, s)
 		return err
 	})
 	if err != nil {

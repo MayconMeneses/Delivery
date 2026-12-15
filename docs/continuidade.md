@@ -207,6 +207,58 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - **Verificado:** backend inteiro com banco, motor e OSRM reais (PASS); cenário HTTP cobre aviso, confirmação, repetição, rota de outro (404), revisão antiga (409), rota sem mudança e rota cumprida (some do aviso e do painel); mutações nas três regras foram pegas. A lista de entregas não depende do aviso. Frontend: tipos, 58 testes e build (PASS).
 - **Não verificado:** na tela (NOT_RUN). Sem push no celular: o aviso só aparece com o app aberto.
 
+## Feito em 2026-12-14 (M3: registro de cada replanejamento, §16)
+- Migração `00009_replan_record.sql`: a proposta guarda o **motivo** (opcional; padrão "replanejamento manual"; até 200 caracteres) e as **diferenças** por entregador.
+- **Diferenças:** o que entra, o que sai e se a ordem mudou, em relação à rota vigente.
+- **Benefício esperado:** custo da ordem vigente comparado com o da proposta, no mesmo retrato. Só aparece quando as duas têm as mesmas entregas; senão a tela diz "não comparável".
+- O motivo e as diferenças ficam fora do que vai para o motor Python e entram na auditoria da aplicação.
+- Tela: campo "Motivo (opcional)" e, em cada rota proposta, o resumo do que muda.
+- Teste novo do teto global de cálculos simultâneos (`TestPlannerGlobalLimit`).
+
+## Relatório de aceite do M3 (2026-12-14)
+
+Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação, aplicação concorrente e replanejamento controlado (detalhes nos §15 e §16).
+
+**Commits:** `1fd3b72`, `063e812`, `3f40fc6` (proposta e motor); `97be5d8`, `ab13b58`, `3ad77c2` (distâncias pelas ruas, D-05); `8819c41`, `c2e1716` (replanejar com entregadores na rua, D-06); `2798cf3`, `4bbd2e3` (aviso ao entregador); e o commit deste registro.
+
+| Requisito | Estado | Evidência principal |
+|---|---|---|
+| Matriz pelas ruas, linha reta identificada como reserva | PASS | `TestRealOSRM` (251 pontos em ~0,5 s), `TestOSRMSpecialValues`, `TestOSRMRejectsBadReplies`, `TestSlowMatrixStillPlans`, "trecho inacessível e dado ausente não viram zero" |
+| Contrato Go/Python versionado (`routing.v2`), Python recebe só o necessário | PASS | `TestRemoteSendsOnlyWhatIsNeeded`, testes de contrato em `solver/tests`, `TestChecksRejectBadProblems` |
+| VRP com capacidade, prioridade, atribuídas fixas, retorno configurável | PASS | `TestHeuristicRespectsLimits`, `TestHeuristicAgainstOptimum`, `TestRealEngineAgainstReference` (OR-Tools melhor que a referência em 11 de 16 casos e nunca pior) |
+| Situações distintas (viável, parcial, prazo sem solução, inválida, falha, sem entregador) | PASS | `TestPlannerDistinguishesOutcomes` |
+| Não alocados visíveis com motivo | PASS | "capacidade: o que não cabe aparece com motivo", "fora da rota sem motivo", `TestRouteSnapshotExclusionsAndIsolation` |
+| Validação antes de aplicar: cobertura, unicidade | PASS | "entrega repetida", "entrega faltando", "entrega de fora" |
+| Validação: capacidade, tempos, distâncias, situação | PASS | "capacidade estourada", "horário mentiroso", "distância mentirosa", "situação mentirosa" |
+| Validação: tenant | PASS | "outro estabelecimento não vê nem aplica" |
+| Validação: estados, custódia, disponibilidade, versões | PASS | `TestRoutePlanRejectedWhenOperationChanged` (pedido cancelado, entrega coletada, atribuída à mão, entregador saiu, offline, ponto de saída mudou, entregador recebeu outra, versão velha), `TestRoutePlanCannotTransferAssigned`, `TestReplanRejectedWhenCourierMoves` |
+| Aplicação atômica e concorrente | PASS | `TestConcurrentRouteApply` (5 repetições: duas propostas, atribuição manual e cancelamento ao mesmo tempo) |
+| Reotimização respeita posição, custódia e progresso | PASS no escopo provisório (D-06) | `TestReplanWithCourierOnRoute`, `TestReplanKeepsFrozenStopFirst`, `TestHeuristicOnRouteStartsFromOwnPoint`, `TestRealEngineOnRoute` |
+| Versão, motivo, diferenças e benefício esperado | PASS | `TestChangesAgainstCurrentRoute`, `TestHTTPRoutePlans` (motivo e diferenças nos três cálculos) |
+| Aviso e confirmação do entregador | PASS | `TestHTTPRoutePlans` (aviso, confirmação, repetição, revisão antiga, rota sem mudança, rota cumprida) |
+| Nenhum estabelecimento monopoliza o motor | PASS para concorrência | `TestPlannerOneRunPerTenant`, `TestPlannerGlobalLimit`, `test_busy_answers_503_and_recovers` |
+| Orçamento de CPU e memória do motor Python | **BLOCKED** | o motor roda como processo solto, sem limite de CPU e memória; falta a imagem de contêiner (download não autorizado) |
+| Controle de frequência e de alterações desnecessárias | PASS parcial | replanejar é só manual (§8); um cálculo por estabelecimento; rota sem mudança não gera aviso; o benefício aparece antes de aplicar. Limite de ganho mínimo é decisão do dono (D-06, opção 3) |
+| OpenAPI | PASS | `TestOpenAPIMatchesRoutes` e validação das respostas em `TestHTTPRoutePlans` |
+
+**Testes de mutação** (regra removida, teste falha): conferência de versão na aplicação, filtro de rota cumprida, revisão substituída, rota sem mudança, ordem alterada, custo vigente, motivo e teto global.
+
+**Segurança:** RLS forçado nas tabelas de rota; motor Python com token e só em 127.0.0.1; OSRM só em 127.0.0.1 e sem autenticação (aceitável só neste computador; em produção, rede interna); o motor não recebe nomes, endereços nem coordenadas: só ids, prioridades, limites e a matriz.
+
+**Desempenho:** orçamento de 2 s com a matriz incluída; tamanho máximo (50 entregadores, 200 entregas) dentro do orçamento (`TestHeuristicMaxSizeWithinBudget`, subteste "tamanho máximo dentro do orçamento"); matriz de 251 pontos em ~0,5 s.
+
+**Recuperação:** motor Python fora do ar → heurística própria; OSRM fora do ar → linha reta, com aviso na tela; proposta desatualizada → 409, calcula de novo.
+
+**Riscos remanescentes:**
+- Horários otimistas para quem está "a caminho" (D-06, limitação conhecida).
+- Sem GPS, a partida de quem está na rua é estimada.
+- Sem notificação no celular: o aviso só aparece com o app aberto.
+- Testes do motor Python: 2 falhas isoladas ("1 erro") em cerca de 40 rodadas, as duas logo depois de outra carga pesada; não reproduziram sob carga simulada e o erro completo não foi capturado. Causa desconhecida; investigar se voltar.
+
+**NOT_RUN (não é aprovação):** conferência na tela pelo dono (avisos de distância, rota de quem está na rua, faixa "Entendi", aviso no painel, motivo e diferenças); conferência local de ruas de mão única e de terra; teste com entregadores reais na rua.
+
+**Conclusão:** M3 implementado e validado por testes. **Aceite pendente:** falta a conferência na tela pelo dono e o item BLOCKED (limites de CPU e memória do motor).
+
 ## Decisões técnicas registradas
 - Dependências Go: pgx v5.13.0, goose v3.30.2, x/crypto v0.60.0. Roteamento HTTP previsto com `net/http` da biblioteca padrão.
 - Migrations em `backend/migrations` (embutidas no binário), não em `db/migrations` como esboçado no M0.
@@ -223,7 +275,7 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Bloqueio por e-mail permite que alguém trave o login de outra pessoa por 15 min (risco aceito no M1; revisar com MFA/CAPTCHA próprio no modelo de ameaças).
 
 ## Próximo passo executável
-0. Dono: decidir D-06 quando quiser (em 2026-12-14 pediu para manter a política provisória) (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
+0. Dono: conferir o M3 na tela e autorizar (ou não) o download da imagem de contêiner do motor, para limitar CPU e memória (item BLOCKED do aceite). Decidir D-06 quando quiser (em 2026-12-14 pediu para manter a política provisória) (`docs/d06-replanejamento.md`) e conferir na tela os avisos de distância (D-05) e a rota de quem está na rua. Depois: aviso e confirmação do entregador quando a rota muda (§16), e o aceite do M3.
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
