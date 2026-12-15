@@ -39,6 +39,26 @@ services:
     volumes:
       - osrm-data:/data:ro
 
+  # Motor de rotas com limites de CPU, memória e processos (diretriz §15: orçamento de
+  # CPU e memória). O token vem de dev-solver.local.env (fora do git).
+  solver:
+    build: ../solver
+    image: delivery-solver:dev
+    container_name: delivery-solver
+    profiles: [rotas]
+    env_file: dev-solver.local.env
+    init: true
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 2         # dois processos de cálculo
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 64
+    ports:
+      - "127.0.0.1:8091:8091" # só este computador
+
 volumes:
   delivery-pgdata:
   osrm-data:
