@@ -45,6 +45,12 @@ type versioned struct {
 	ExpectedVersion int32 `json:"expected_version"`
 }
 
+// courierStep: passo do entregador; device_at é a hora registrada no aparelho (fila offline).
+type courierStep struct {
+	versioned
+	DeviceAt *time.Time `json:"device_at,omitempty"`
+}
+
 func (s *server) routes(mux *http.ServeMux) {
 	s.handle(mux, "GET", "/healthz", s.health)
 	s.handle(mux, "GET", "/api/v1/openapi.yaml", func(w http.ResponseWriter, r *http.Request) {
@@ -447,20 +453,20 @@ func (s *server) deliveryRoutes(mux *http.ServeMux) {
 		"pickup": deliveries.PickUp, "depart": deliveries.Depart, "complete": deliveries.Complete,
 	} {
 		s.handle(mux, "POST", "/api/v1/deliveries/{id}/"+name, func(w http.ResponseWriter, r *http.Request) {
-			var in versioned
+			var in courierStep
 			if err := decode(w, r, &in); err != nil {
 				s.fail(w, r, err)
 				return
 			}
 			s.command(w, r, one(access.DeliveriesCourierOps), "delivery."+name, in, http.StatusOK,
 				func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
-					return fn(ctx, tx, p.UserID, r.PathValue("id"), in.ExpectedVersion)
+					return fn(deliveries.WithDeviceTime(ctx, in.DeviceAt), tx, p.UserID, r.PathValue("id"), in.ExpectedVersion)
 				})
 		})
 	}
 	s.handle(mux, "POST", "/api/v1/deliveries/{id}/fail", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
-			versioned
+			courierStep
 			Reason string `json:"reason"`
 		}
 		if err := decode(w, r, &in); err != nil {
@@ -469,7 +475,7 @@ func (s *server) deliveryRoutes(mux *http.ServeMux) {
 		}
 		s.command(w, r, one(access.DeliveriesCourierOps), "delivery.fail", in, http.StatusOK,
 			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
-				return deliveries.Fail(ctx, tx, p.UserID, r.PathValue("id"), in.ExpectedVersion, in.Reason)
+				return deliveries.Fail(deliveries.WithDeviceTime(ctx, in.DeviceAt), tx, p.UserID, r.PathValue("id"), in.ExpectedVersion, in.Reason)
 			})
 	})
 }

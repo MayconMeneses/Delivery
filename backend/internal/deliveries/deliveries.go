@@ -190,7 +190,7 @@ func runCourierStep(ctx context.Context, tx pgx.Tx, actorUserID, deliveryID stri
 		}
 	}
 	return d, audit.Record(ctx, tx, actorUserID, s.auditAction, "delivery", d.ID,
-		map[string]string{"status": status}, d)
+		map[string]string{"status": status}, stepRecord(ctx, d))
 }
 
 // PickUp registra a coleta. Exige pedido pronto (invariante 3).

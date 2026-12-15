@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import TaskCard from '../components/TaskCard.vue'
 import { api, ApiError, type Courier, type CourierTask, type RouteNotice } from '../lib/api'
 import { noticeText } from '../lib/routes'
+import { commands, dismiss, loadTasks, needsLogin, offline, queuePersistent, saveTasks, startQueue, sync } from '../lib/courierQueue'
+import { me, sessionOffline } from '../lib/session'
 import { withIntent } from '../lib/intent'
-import { timeHM } from '../lib/format'
+import { shortId, timeHM } from '../lib/format'
 import { courierStatus, label } from '../lib/labels'
 
 const tasks = ref<CourierTask[]>([])
@@ -16,8 +18,15 @@ const notice = ref('')
 const busy = ref(false)
 const updatedAt = ref<Date | null>(null)
 const routeNotice = ref<RouteNotice | null>(null)
+// Lista salva no aparelho, mostrada quando não há rede (com a hora em que foi salva).
+const savedAt = ref<Date | null>(null)
+const pendingCount = computed(() => commands.value.filter((c) => c.state === 'pending').length)
+const rejected = computed(() => commands.value.filter((c) => c.state === 'rejected'))
+const stepName: Record<string, string> = { pickup: 'Coleta', depart: 'Saída', complete: 'Entrega', fail: 'Insucesso' }
+const orderOf = (deliveryId: string) => tasks.value.find((t) => t.delivery.id === deliveryId)?.delivery.order_id ?? deliveryId
 
 async function load() {
+  await sync() // primeiro o que ficou no aparelho, para a lista já vir com isso
   try {
     const [t, c, n] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
       if (e instanceof ApiError && e.status === 404) return null
@@ -28,8 +37,17 @@ async function load() {
     routeNotice.value = n.pending
     error.value = ''
     updatedAt.value = new Date()
+    savedAt.value = null
+    if (me.value) saveTasks(me.value.user_id, t)
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Não foi possível carregar suas entregas.'
+    const saved = e instanceof ApiError && e.isNetwork && me.value ? loadTasks(me.value.user_id) : null
+    if (saved) {
+      tasks.value = saved.tasks
+      savedAt.value = new Date(saved.savedMs)
+      error.value = ''
+    } else {
+      error.value = e instanceof Error ? e.message : 'Não foi possível carregar suas entregas.'
+    }
   } finally {
     loading.value = false
   }
@@ -73,11 +91,17 @@ function changed(message?: string) {
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
+const online = () => void load()
+onMounted(async () => {
+  if (me.value) await startQueue({ userId: me.value.user_id, tenantId: me.value.tenant_id })
   void load()
   timer = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 20000)
+  window.addEventListener('online', online)
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  window.removeEventListener('online', online)
+})
 </script>
 
 <template>
@@ -93,6 +117,24 @@ onBeforeUnmount(() => clearInterval(timer))
       </button>
     </div>
 
+    <p v-if="needsLogin" class="alert alert-error" role="alert">
+      Sua sessão expirou. Entre de novo para enviar {{ pendingCount }} {{ pendingCount === 1 ? 'passo guardado' : 'passos guardados' }} no aparelho.
+      <RouterLink to="/login">Entrar</RouterLink>
+    </p>
+    <p v-else-if="offline || savedAt || sessionOffline" class="alert alert-warn" role="status">
+      Sem conexão.
+      <template v-if="savedAt">Mostrando a lista salva às {{ timeHM(savedAt) }}.</template>
+      <template v-if="pendingCount"> {{ pendingCount }} {{ pendingCount === 1 ? 'passo registrado' : 'passos registrados' }} no aparelho, aguardando envio.</template>
+      Os passos que você registrar agora serão enviados quando a conexão voltar.
+    </p>
+    <p v-if="!queuePersistent" class="alert alert-warn">Este navegador não guarda passos sem conexão. Registre com a internet ligada.</p>
+    <div v-for="c in rejected" :key="c.id" class="alert alert-error row" role="alert">
+      <span class="grow">
+        <strong>{{ stepName[c.step] }} do pedido {{ shortId(orderOf(c.deliveryId)) }} não foi aceito pela loja.</strong>
+        {{ c.error }}
+      </span>
+      <button class="btn" type="button" @click="dismiss(c.id)">Entendi</button>
+    </div>
     <div v-if="routeNotice" class="alert alert-warn row" role="alert">
       <span class="grow">{{ noticeText(routeNotice) }}</span>
       <button class="btn btn-primary" type="button" :disabled="busy" @click="acknowledge">Entendi</button>

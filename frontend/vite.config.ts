@@ -1,6 +1,23 @@
 /// <reference types="vitest/config" />
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { swSource } from './sw/serviceWorker'
+
+// Arquivos de public/ que o app precisa para abrir sem rede (os do build entram sozinhos).
+const PUBLIC_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg',
+  '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png', '/icons/apple-touch-icon.png']
+
+// Gera dist/sw.js (sw/serviceWorker.ts) com a lista exata de arquivos deste build.
+function serviceWorker(): Plugin {
+  return {
+    name: 'delivery-service-worker',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html').map((f) => '/' + f)
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource([...PUBLIC_SHELL, ...built.sort()]) })
+    },
+  }
+}
 
 // Em desenvolvimento, /api vai para o backend Go. O navegador vê uma única origem,
 // então o cookie de sessão (SameSite=Strict) funciona sem CORS.
@@ -9,9 +26,18 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, '.', 'DELIVERY_').DELIVERY_API_URL || 'http://127.0.0.1:8080'
   return {
-    plugins: [vue()],
+    plugins: [vue(), serviceWorker()],
     server: {
       port: 5173,
+      strictPort: true,
+      proxy: {
+        '/api': { target },
+        '/healthz': { target },
+      },
+    },
+    // vite preview serve o build (com o service worker) para testar a PWA e o modo sem rede.
+    preview: {
+      port: 4173,
       strictPort: true,
       proxy: {
         '/api': { target },

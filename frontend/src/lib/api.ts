@@ -274,4 +274,7 @@ export const api = {
     request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, { expected_version }, key),
   fail: (deliveryId: string, reason: string, expected_version: number, key: string) =>
     request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/fail`, { reason, expected_version }, key),
+  /** Passo vindo da fila offline: inclui a hora registrada no aparelho (device_at). */
+  courierStep: (deliveryId: string, step: 'pickup' | 'depart' | 'complete' | 'fail', body: Record<string, unknown>, key: string) =>
+    request<Delivery>('POST', `/api/v1/deliveries/${enc(deliveryId)}/${step}`, body, key),
 }

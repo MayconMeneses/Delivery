@@ -12,3 +12,8 @@ setUnauthenticatedHandler(() => {
 })
 
 createApp(App).use(router).mount('#app')
+
+// App instalável e que abre sem rede (só no build; em desenvolvimento atrapalharia o recarregamento).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => { void navigator.serviceWorker.register('/sw.js') })
+}
