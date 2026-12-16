@@ -57,3 +57,14 @@ correlaciona com o histórico.
 
 Binário real (API de desenvolvimento): pedido de teste criado e cancelado chegou como `order.created`,
 `delivery.cancelled` e `order.cancelled` em menos de 1 s.
+
+## Correções depois da revisão (2026-12-15)
+- O entregador não era avisado quando a loja marcava o pedido como pronto (o registro do pedido não tem
+  o entregador), e a consulta dele ficou mais lenta com o canal ativo. Migração `00011`: aviso de pedido
+  também vai ao entregador da entrega. Cenário "pedido pronto chega ao entregador" e mutação pega.
+- Reatribuição: o entregador que perdeu a entrega não era avisado. A auditoria da atribuição agora guarda
+  o entregador anterior. Cenário A→B e mutação pega.
+- O teste que derruba a escuta do banco agora só atinge o banco de testes (`datname = current_database()`);
+  antes derrubava também a escuta da API de desenvolvimento (que se recuperava com `resync`).
+- Conferido: a conferência periódica da sessão só lê; não renova sessão parada.
+- Edição de endereço não chega ao entregador pelo canal (só pela consulta periódica).
