@@ -16,6 +16,7 @@ package deliveries
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 
@@ -113,9 +114,17 @@ func Assign(ctx context.Context, tx pgx.Tx, actor, deliveryID, courierID string,
 	if err != nil {
 		return Delivery{}, err
 	}
-	if _, err := tx.Exec(ctx, `
+	// Quem tinha a entrega antes vai para o registro: o aviso em tempo real chega a ele também.
+	var before any // nil quando não havia entregador
+	var prev string
+	err = tx.QueryRow(ctx, `
 		UPDATE app.delivery_assignments SET ended_at = now(), end_reason = 'reassigned'
-		 WHERE delivery_id = $1 AND ended_at IS NULL`, deliveryID); err != nil {
+		 WHERE delivery_id = $1 AND ended_at IS NULL
+		RETURNING courier_id::text`, deliveryID).Scan(&prev)
+	switch {
+	case err == nil:
+		before = map[string]string{"courier_id": prev}
+	case !errors.Is(err, pgx.ErrNoRows):
 		return Delivery{}, apperr.FromDB(err)
 	}
 	if _, err := tx.Exec(ctx, `
@@ -123,7 +132,7 @@ func Assign(ctx context.Context, tx pgx.Tx, actor, deliveryID, courierID string,
 		VALUES ($1, $2, nullif($3, '')::uuid)`, deliveryID, courierID, actor); err != nil {
 		return Delivery{}, apperr.FromDB(err)
 	}
-	return d, audit.Record(ctx, tx, actor, "delivery.assigned", "delivery", d.ID, nil, d)
+	return d, audit.Record(ctx, tx, actor, "delivery.assigned", "delivery", d.ID, before, d)
 }
 
 // courierStep executa um passo feito pelo próprio entregador atribuído.

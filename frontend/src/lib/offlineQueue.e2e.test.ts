@@ -50,7 +50,9 @@ async function readyDeliveryForCourier(courierId: string) {
   return { order: o, delivery: d }
 }
 
-describe.skipIf(!base || !password)('fila offline contra a API real', () => {
+// 30 s por teste: o login calcula o hash da senha, que demora sob carga (o padrão de 5 s estourou
+// quando rodou logo depois da suíte do backend e os testes seguintes ficaram sem sessão).
+describe.skipIf(!base || !password)('fila offline contra a API real', { timeout: 30_000 }, () => {
   let who: Who
   let courierId = ''
   // Não deixa pedidos de teste abertos no painel: cancela o que ainda não terminou.

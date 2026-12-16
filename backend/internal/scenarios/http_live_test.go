@@ -199,6 +199,21 @@ func TestHTTPLiveEvents(t *testing.T) {
 		lc.expect("delivery.assigned", deliveryID)
 		lb.silent("")
 
+		// A loja marca o pedido como pronto: o entregador da entrega fica sabendo (pode coletar).
+		must(t, a, func(ctx context.Context, tx pgx.Tx) error {
+			o, err := orders.Get(ctx, tx, orderID)
+			if err != nil {
+				return err
+			}
+			for _, to := range []string{"preparing", "ready"} {
+				if o, err = orders.Advance(ctx, tx, a.ownerID, o.ID, to, o.Version); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+		lc.expect("order.status_changed", orderID)
+
 		// Entrega de outro entregador do mesmo estabelecimento: A não fica sabendo.
 		var otherID string
 		must(t, a, func(ctx context.Context, tx pgx.Tx) error {
@@ -212,6 +227,24 @@ func TestHTTPLiveEvents(t *testing.T) {
 		})
 		la.expect("delivery.assigned", otherID)
 		lc.silent(otherID)
+
+		// Entrega que era de A passa para B: A fica sabendo que a perdeu.
+		var movedID string
+		must(t, a, func(ctx context.Context, tx pgx.Tx) error {
+			o, err := newOrder(ctx, tx, a, a.address.ID)
+			if err != nil {
+				return err
+			}
+			movedID = o.DeliveryID
+			d, err := deliveries.Assign(ctx, tx, a.ownerID, movedID, a.courierA.ID, 1)
+			if err != nil {
+				return err
+			}
+			_, err = deliveries.Assign(ctx, tx, a.ownerID, movedID, a.courierB.ID, d.Version)
+			return err
+		})
+		lc.expect("delivery.assigned", movedID) // atribuída a A
+		lc.expect("delivery.assigned", movedID) // passada para B
 
 		// Pedido cancelado pela loja: o entregador que tinha a entrega fica sabendo na hora.
 		must(t, a, func(ctx context.Context, tx pgx.Tx) error {
@@ -244,7 +277,8 @@ func TestHTTPLiveEvents(t *testing.T) {
 	t.Run("queda da escuta do banco gera resync", func(t *testing.T) {
 		must(t, a, func(ctx context.Context, tx pgx.Tx) error {
 			_, err := tx.Exec(ctx, `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-				WHERE query = 'LISTEN `+live.Channel+`' AND pid <> pg_backend_pid()`)
+				WHERE query = 'LISTEN `+live.Channel+`' AND pid <> pg_backend_pid()
+				  AND datname = current_database()`)
 			return err
 		})
 		la.expect("resync", "")

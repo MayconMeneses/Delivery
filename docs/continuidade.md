@@ -232,6 +232,8 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - Requisitos, decisões e resultado em `docs/m4-parte2-tempo-real.md`.
 - WebSocket em `/api/v1/events` com `golang.org/x/net/websocket` (já era dependência; nada baixado). Avisos nascem de um gatilho na auditoria com `pg_notify` (só depois do commit) e levam só ids; a tela recarrega pela API. `resync` ao conectar e quando a escuta do banco cai; consulta periódica continua (60 s com o canal ativo).
 - **Verificado:** cenários HTTP com WebSocket de verdade, mutações (origem, estabelecimento, entregador, revogação, cancelamento), binário real por 73 s e pelo proxy do Vite. **Não verificado:** a atualização na tela com login (dono).
+- Correções da revisão: aviso de pedido pronto chega ao entregador (migração 00011); entregador que perde a entrega na reatribuição é avisado.
+- Observado: o teste de integração da fila (`offlineQueue.e2e.test.ts`) falhou 4/4 uma vez, rodando logo depois da suíte do backend: o primeiro login passou de 5 s (hash da senha sob carga, o registro da API mostra login 200 tardio) e os outros testes ficaram sem sessão. Prazo do teste subiu para 30 s; depois disso 4/4.
 - Observado: `TestRealEngineOnRoute` falhou 2 vezes rodando junto com a suíte inteira (prazo de 2 s do motor local sob carga) e passou 3/3 sozinho. Não tem relação com esta parte; fica registrado.
 
 ## Relatório de aceite do M3 (2026-12-14)
