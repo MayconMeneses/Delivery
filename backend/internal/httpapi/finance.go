@@ -87,6 +87,44 @@ func (s *server) financeRoutes(mux *http.ServeMux) {
 	})
 }
 
+func (s *server) cashRoutes(mux *http.ServeMux) {
+	s.handle(mux, "GET", "/api/v1/finance/cash", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.FinanceRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return finance.CashAll(ctx, tx)
+		})
+	})
+	s.handle(mux, "GET", "/api/v1/couriers/{id}/cash", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.FinanceRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			c, err := finance.Cash(ctx, tx, r.PathValue("id"))
+			if err != nil {
+				return nil, err
+			}
+			hs, err := finance.Handovers(ctx, tx, c.CourierID)
+			return map[string]any{"cash": c, "handovers": hs}, err
+		})
+	})
+	s.handle(mux, "POST", "/api/v1/couriers/{id}/cash-handovers", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AmountCents int64  `json:"amount_cents"`
+			Note        string `json:"note"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.FinanceManage), "cash.handover", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return finance.RecordHandover(ctx, tx, p.UserID, r.PathValue("id"), in.AmountCents, in.Note)
+			})
+	})
+	// Entregador: só o próprio caixa (o usuário logado define qual).
+	s.handle(mux, "GET", "/api/v1/courier/cash", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.DeliveriesCourierOps), func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+			return finance.CashForUser(ctx, tx, p.UserID)
+		})
+	})
+}
+
 func orderExists(ctx context.Context, tx pgx.Tx, id string) error {
 	var x string
 	return apperr.FromDB(tx.QueryRow(ctx, `SELECT id::text FROM app.orders WHERE id = $1`, id).Scan(&x))

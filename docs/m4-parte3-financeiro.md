@@ -50,3 +50,19 @@ O sistema **registra e confere** dinheiro; não guarda nem processa (§2).
 ### Não verificado (NOT_RUN)
 - Tela com login real de entregador: a leitura da senha de teste gerada para isso foi bloqueada. O caminho real (servidor e banco) está coberto pelos testes de cenário.
 - Celular real.
+
+## Parte 3b: caixa do entregador (2026-12-17)
+- Tabela `cash_handovers` (só inclusão): o gerente (`finance.manage`) registra o dinheiro que o entregador entregou à loja. Guarda o retrato do saldo (`expected_cents`); valor diferente exige observação (no código e no banco).
+- Saldo nunca é guardado: dinheiro com o entregador = recebimentos em dinheiro dele (com estornos) − entregas à loja. Pix e cartão não entram.
+- Rotas: `GET /finance/cash` e `GET /couriers/{id}/cash` (`finance.read`), `POST /couriers/{id}/cash-handovers` (`finance.manage`), `GET /courier/cash` (o próprio entregador, pelo usuário logado).
+- O entregador vê na tela "Dinheiro com você: R$ X".
+- Registrar trava a linha do entregador, para dois gerentes não registrarem o mesmo dinheiro com o mesmo saldo.
+
+### Verificado
+- `TestHTTPCashHandover` (cada um vê só o próprio dinheiro, Pix fora, estorno sai do caixa, diferença com observação, dois gerentes ao mesmo tempo, permissões, outro estabelecimento, sem UPDATE). App: checagem de tipos ok.
+- Mutações pegas: caixa sem filtro de entregador; Pix contado no caixa; caixa do entregador lido sem o usuário logado.
+- Não pega pelo teste, por ter segunda proteção: tirar a exigência de observação no código (o banco recusa).
+- **Inconclusivo:** a mutação "sem trava do entregador" rodou só o subteste de concorrência, que depende do saldo deixado pelos anteriores. O resultado "pegou" é falso e precisa ser refeito com o teste inteiro.
+
+### Não verificado (NOT_RUN)
+- Suíte completa depois da 3b; tela do caixa no navegador; migration 00013 no banco de desenvolvimento.
