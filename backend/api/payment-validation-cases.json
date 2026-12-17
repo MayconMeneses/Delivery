@@ -1,0 +1,18 @@
+{
+  "_comment": "Casos de validação do recebimento. Usados pelos testes do Go (internal/finance) e do app (src/lib/payment.test.ts): os dois lados têm de concordar, senão a fila offline enviaria uma conclusão que o servidor recusa.",
+  "cases": [
+    { "name": "dinheiro sem troco", "payment": { "method": "cash", "amount_cents": 1000 }, "valid": true },
+    { "name": "dinheiro com troco", "payment": { "method": "cash", "amount_cents": 1000, "tendered_cents": 5000 }, "valid": true },
+    { "name": "dinheiro trocado certo", "payment": { "method": "cash", "amount_cents": 1000, "tendered_cents": 1000 }, "valid": true },
+    { "name": "cartão", "payment": { "method": "card", "amount_cents": 4590 }, "valid": true },
+    { "name": "pix no limite", "payment": { "method": "pix", "amount_cents": 10000000 }, "valid": true },
+    { "name": "valor zero", "payment": { "method": "cash", "amount_cents": 0 }, "valid": false },
+    { "name": "valor negativo", "payment": { "method": "pix", "amount_cents": -1 }, "valid": false },
+    { "name": "acima do limite", "payment": { "method": "pix", "amount_cents": 10000001 }, "valid": false },
+    { "name": "cliente deu menos que o valor", "payment": { "method": "cash", "amount_cents": 1000, "tendered_cents": 999 }, "valid": false },
+    { "name": "troco em cartão", "payment": { "method": "card", "amount_cents": 1000, "tendered_cents": 2000 }, "valid": false },
+    { "name": "valor entregue acima do limite", "payment": { "method": "cash", "amount_cents": 1000, "tendered_cents": 10000001 }, "valid": false },
+    { "name": "forma desconhecida", "payment": { "method": "prepaid", "amount_cents": 1000 }, "valid": false },
+    { "name": "forma vazia", "payment": { "method": "", "amount_cents": 1000 }, "valid": false }
+  ]
+}

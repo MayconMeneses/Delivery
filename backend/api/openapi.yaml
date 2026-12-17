@@ -22,6 +22,7 @@ tags:
   - name: couriers
   - name: deliveries
   - name: routes
+  - name: finance
   - name: system
 
 paths:
@@ -548,13 +549,29 @@ paths:
   /api/v1/deliveries/{id}/complete:
     post:
       tags: [deliveries]
-      summary: Entregador conclui a entrega
+      summary: Entregador conclui a entrega (com o que recebeu, se houver cobrança)
+      description: >-
+        O recebimento é opcional (aparelhos antigos e pedidos já pagos concluem sem ele) e só
+        é aceito na conclusão. Valor diferente do total não é recusado: vira divergência.
+        Dado mal formado (valor zero, troco impossível) recusa a conclusão inteira com 422.
       parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
-      requestBody: { $ref: "#/components/requestBodies/CourierStep" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer }
+                device_at: { type: string, format: date-time, description: "Hora registrada no aparelho (fila offline); só para auditoria" }
+                payment: { $ref: "#/components/schemas/PaymentInput" }
       responses:
         default: { $ref: "#/components/responses/Problem" }
         "200": { $ref: "#/components/responses/Delivery" }
         "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/deliveries/{id}/fail:
     post:
       tags: [deliveries]
@@ -693,6 +710,63 @@ paths:
           description: Gravado
           content: { application/json: { schema: { $ref: "#/components/schemas/EstablishmentLocation" } } }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders/{id}/payments:
+    get:
+      tags: [finance]
+      summary: Recebimentos e estornos do pedido (finance.read)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Lançamentos do pedido e o total recebido
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [entries, received_cents]
+                properties:
+                  entries: { type: array, items: { $ref: "#/components/schemas/PaymentEntry" } }
+                  received_cents: { type: integer }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [finance]
+      summary: Loja registra um recebimento do pedido (finance.manage)
+      description: Dinheiro de pedido já entregue conta no caixa do entregador da entrega.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentInput" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { $ref: "#/components/responses/PaymentEntry" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/payments/{id}/reverse:
+    post:
+      tags: [finance]
+      summary: Estorna um recebimento (finance.manage; motivo obrigatório; um estorno por lançamento)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties: { reason: { type: string, maxLength: 200 } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201": { $ref: "#/components/responses/PaymentEntry" }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/route-plans:
     post:
       tags: [routes]
@@ -871,6 +945,11 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    PaymentEntry:
+      description: Lançamento gravado
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/PaymentEntry" }
     Delivery:
       description: Entrega atualizada
       content:
@@ -1176,6 +1255,33 @@ components:
         vehicle: { type: string }
         status: { type: string, enum: [offline, available, inactive] }
         version: { type: integer }
+    PaymentInput:
+      type: object
+      additionalProperties: false
+      required: [method, amount_cents]
+      properties:
+        method: { type: string, enum: [cash, card, pix] }
+        amount_cents: { type: integer, minimum: 1, maximum: 10000000 }
+        tendered_cents: { type: integer, maximum: 10000000, description: "Só dinheiro: quanto o cliente deu (troco = tendered - amount)" }
+    PaymentEntry:
+      type: object
+      additionalProperties: false
+      required: [id, order_id, kind, method, amount_cents, recorded_by, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        order_id: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        courier_id: { type: string, format: uuid }
+        kind: { type: string, enum: [receipt, reversal] }
+        method: { type: string, enum: [cash, card, pix] }
+        amount_cents: { type: integer, description: "Positivo no recebimento, negativo no estorno" }
+        tendered_cents: { type: integer }
+        reverses_id: { type: string, format: uuid }
+        reversed_by: { type: string, format: uuid }
+        reason: { type: string }
+        recorded_by: { type: string, format: uuid }
+        recorded_at: { type: string, format: date-time }
+        device_at: { type: string, format: date-time }
     CourierTask:
       type: object
       properties:
@@ -1185,6 +1291,7 @@ components:
         total_cents: { type: integer }
         payment_method: { type: string }
         payment_status: { type: string }
+        received_cents: { type: integer, description: Já registrado como recebido (soma dos lançamentos) }
         customer_name: { type: string }
         customer_phone: { type: string }
         stop_position: { type: [integer, "null"], minimum: 1, description: Ordem na rota vigente; null fora de rota }

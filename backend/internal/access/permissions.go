@@ -21,12 +21,14 @@ const (
 	CouriersOwnStatus    Action = "couriers.own_status" // entregador fica disponível/offline
 	LocationRead         Action = "location.read"
 	FinanceRead          Action = "finance.read"
-	AuditRead            Action = "audit.read"
-	Export               Action = "export"
-	UsersManage          Action = "users.manage"
-	SessionsRevokeAny    Action = "sessions.revoke_any"
-	SessionsSelf         Action = "sessions.self" // ver e encerrar as próprias sessões
-	TenantAdmin          Action = "tenant.admin"  // plano, assinatura, configurações do estabelecimento
+	// FinanceManage: registrar recebimento pela loja, estornar e receber o dinheiro do entregador.
+	FinanceManage     Action = "finance.manage"
+	AuditRead         Action = "audit.read"
+	Export            Action = "export"
+	UsersManage       Action = "users.manage"
+	SessionsRevokeAny Action = "sessions.revoke_any"
+	SessionsSelf      Action = "sessions.self" // ver e encerrar as próprias sessões
+	TenantAdmin       Action = "tenant.admin"  // plano, assinatura, configurações do estabelecimento
 	// AddressesReviewLocation: aceitar ou recusar o ponto que o entregador registrou na porta.
 	AddressesReviewLocation Action = "addresses.review_location"
 	RoutesPlan              Action = "routes.plan"  // calcular e ver propostas de rota
@@ -39,7 +41,7 @@ var AllActions = []Action{
 	DeliveriesRead, DeliveriesAssign, DeliveriesReassign, DeliveriesCourierOps,
 	CouriersRead, CouriersManage, CouriersOwnStatus, LocationRead, FinanceRead, AuditRead,
 	Export, UsersManage, SessionsRevokeAny, SessionsSelf, TenantAdmin, AddressesReviewLocation,
-	RoutesPlan, RoutesApply,
+	RoutesPlan, RoutesApply, FinanceManage,
 }
 
 func set(a ...Action) map[Action]bool {
@@ -58,7 +60,7 @@ var matrix = map[string]map[Action]bool{
 		CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, OrdersAdvance, OrdersCancel,
 		DeliveriesRead, DeliveriesAssign, DeliveriesReassign, CouriersRead, CouriersManage,
 		LocationRead, FinanceRead, AuditRead, Export, UsersManage, SessionsRevokeAny, SessionsSelf,
-		AddressesReviewLocation, RoutesPlan, RoutesApply,
+		AddressesReviewLocation, RoutesPlan, RoutesApply, FinanceManage,
 	),
 	"dispatcher": set(
 		CustomersRead, CustomersWrite, OrdersRead, OrdersCreate, OrdersAdvance, OrdersCancel,
