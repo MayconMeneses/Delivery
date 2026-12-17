@@ -112,6 +112,8 @@ export interface CourierTask {
   total_cents: number
   payment_method: string
   payment_status: string
+  /** Já registrado como recebido (ex.: Pix confirmado pela loja). */
+  received_cents?: number
   customer_name: string
   customer_phone: string
   /** Ordem na rota vigente; null = fora de rota planejada. */

@@ -8,7 +8,8 @@ import { noticeText } from '../lib/routes'
 import { commands, dismiss, loadTasks, needsLogin, offline, queuePersistent, saveTasks, startQueue, sync } from '../lib/courierQueue'
 import { me, sessionOffline } from '../lib/session'
 import { withIntent } from '../lib/intent'
-import { shortId, timeHM } from '../lib/format'
+import { formatCents, shortId, timeHM } from '../lib/format'
+import { methodLabel } from '../lib/payment'
 import { courierStatus, label } from '../lib/labels'
 
 const tasks = ref<CourierTask[]>([])
@@ -132,6 +133,10 @@ onBeforeUnmount(() => {
       <span class="grow">
         <strong>{{ stepName[c.step] }} do pedido {{ shortId(orderOf(c.deliveryId)) }} não foi aceito pela loja.</strong>
         {{ c.error }}
+        <template v-if="c.payment">
+          Você registrou ter recebido <strong>{{ formatCents(c.payment.amount_cents) }}</strong> ({{ methodLabel[c.payment.method].toLowerCase() }}):
+          avise a loja para conferir esse valor.
+        </template>
       </span>
       <button class="btn" type="button" @click="dismiss(c.id)">Entendi</button>
     </div>

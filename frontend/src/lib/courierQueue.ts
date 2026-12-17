@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { api, type CourierTask } from './api'
 import { type Command, flush, makeCommand, type Step, type Store, TTL_MS, type Who } from './offlineQueue'
+import type { Payment } from './payment'
 import { deviceStore } from './queueStore'
 
 const { store, persistent } = deviceStore()
@@ -22,6 +23,7 @@ async function refresh() {
 export function send(c: Command): Promise<unknown> {
   const body: Record<string, unknown> = { expected_version: c.expectedVersion, device_at: c.deviceAt }
   if (c.step === 'fail') body.reason = c.reason
+  if (c.step === 'complete' && c.payment) body.payment = c.payment
   return api.courierStep(c.deliveryId, c.step, body, c.id)
 }
 
@@ -56,9 +58,9 @@ export function sync(): Promise<void> {
 export const RECORD_WAIT_MS = 4000
 
 /** Registra o passo no aparelho e já tenta enviar, sem prender a tela se a rede estiver lenta. */
-export async function record(deliveryId: string, step: Step, serverVersion: number, reason?: string) {
+export async function record(deliveryId: string, step: Step, serverVersion: number, reason?: string, payment?: Payment) {
   if (!who) throw new Error('sessão não carregada')
-  await store.put(makeCommand(await store.all(), who, deliveryId, step, serverVersion, Date.now(), reason))
+  await store.put(makeCommand(await store.all(), who, deliveryId, step, serverVersion, Date.now(), reason, payment))
   await refresh()
   await Promise.race([sync(), new Promise((r) => setTimeout(r, RECORD_WAIT_MS))])
 }

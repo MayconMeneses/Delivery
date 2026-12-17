@@ -105,6 +105,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	s.courierRoutes(mux)
 	s.deliveryRoutes(mux)
 	s.routingRoutes(mux)
+	s.financeRoutes(mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {
@@ -451,7 +452,7 @@ func (s *server) deliveryRoutes(mux *http.ServeMux) {
 	})
 	type step func(ctx context.Context, tx pgx.Tx, actor, id string, v int32) (deliveries.Delivery, error)
 	for name, fn := range map[string]step{
-		"pickup": deliveries.PickUp, "depart": deliveries.Depart, "complete": deliveries.Complete,
+		"pickup": deliveries.PickUp, "depart": deliveries.Depart,
 	} {
 		s.handle(mux, "POST", "/api/v1/deliveries/{id}/"+name, func(w http.ResponseWriter, r *http.Request) {
 			var in courierStep
@@ -465,6 +466,7 @@ func (s *server) deliveryRoutes(mux *http.ServeMux) {
 				})
 		})
 	}
+	s.handle(mux, "POST", "/api/v1/deliveries/{id}/complete", s.completeDelivery)
 	s.handle(mux, "POST", "/api/v1/deliveries/{id}/fail", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			courierStep

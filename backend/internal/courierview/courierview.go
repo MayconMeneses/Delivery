@@ -11,6 +11,7 @@ import (
 
 	"github.com/delivery/backend/internal/customers"
 	"github.com/delivery/backend/internal/deliveries"
+	"github.com/delivery/backend/internal/finance"
 	"github.com/delivery/backend/internal/orders"
 	"github.com/delivery/backend/internal/routing"
 )
@@ -22,8 +23,10 @@ type Task struct {
 	TotalCents    int64                  `json:"total_cents"`
 	PaymentMethod string                 `json:"payment_method"`
 	PaymentStatus string                 `json:"payment_status"`
-	CustomerName  string                 `json:"customer_name"`
-	CustomerPhone string                 `json:"customer_phone"`
+	// ReceivedCents: o que já foi registrado como recebido (ex.: Pix confirmado pela loja).
+	ReceivedCents int64  `json:"received_cents"`
+	CustomerName  string `json:"customer_name"`
+	CustomerPhone string `json:"customer_phone"`
 	// StopPosition é a ordem na rota vigente; nil = fora de rota planejada.
 	StopPosition *int `json:"stop_position"`
 }
@@ -44,6 +47,10 @@ func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 		if err != nil {
 			return nil, err
 		}
+		received, err := finance.ReceivedCents(ctx, tx, o.ID)
+		if err != nil {
+			return nil, err
+		}
 		c, err := customers.Get(ctx, tx, o.CustomerID)
 		if err != nil {
 			return nil, err
@@ -55,7 +62,7 @@ func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 		out = append(out, Task{
 			StopPosition: stop,
 			Delivery:     d, OrderStatus: o.Status, Address: o.Address, TotalCents: o.TotalCents,
-			PaymentMethod: o.PaymentMethod, PaymentStatus: o.PaymentStatus,
+			PaymentMethod: o.PaymentMethod, PaymentStatus: o.PaymentStatus, ReceivedCents: received,
 			CustomerName: c.Name, CustomerPhone: c.Phone,
 		})
 	}

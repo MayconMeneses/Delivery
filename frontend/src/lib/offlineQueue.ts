@@ -10,6 +10,7 @@
 //  - só envia comandos do usuário logado;
 //  - comando com mais de 12 h sem envio expira (nunca é enviado).
 import { ApiError } from './api'
+import type { Payment } from './payment'
 
 export type Step = 'pickup' | 'depart' | 'complete' | 'fail'
 export type State = 'pending' | 'confirmed' | 'rejected'
@@ -23,6 +24,7 @@ export interface Command {
   step: Step
   expectedVersion: number
   reason?: string
+  payment?: Payment // só na conclusão: o que o entregador recebeu
   deviceAt: string // hora do aparelho; o servidor só a registra
   createdMs: number
   expiresMs: number
@@ -52,7 +54,7 @@ let counter = 0
 
 /** Monta o comando. A versão esperada vem do último passo ainda não refletido no servidor. */
 export function makeCommand(existing: Command[], who: Who, deliveryId: string, step: Step,
-  serverVersion: number, now: number, reason?: string): Command {
+  serverVersion: number, now: number, reason?: string, payment?: Payment): Command {
   let expected = serverVersion
   for (const c of existing) {
     if (c.deliveryId === deliveryId && c.userId === who.userId && c.state !== 'rejected') {
@@ -62,7 +64,7 @@ export function makeCommand(existing: Command[], who: Who, deliveryId: string, s
   counter = (counter + 1) % 1000
   return {
     id: crypto.randomUUID(), seq: now * 1000 + counter, userId: who.userId, tenantId: who.tenantId,
-    deliveryId, step, expectedVersion: expected, reason, deviceAt: new Date(now).toISOString(),
+    deliveryId, step, expectedVersion: expected, reason, payment: step === 'complete' ? payment : undefined, deviceAt: new Date(now).toISOString(),
     createdMs: now, expiresMs: now + TTL_MS, state: 'pending', attempts: 0, retryMs: 0,
   }
 }

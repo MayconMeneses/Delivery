@@ -62,3 +62,14 @@ func TestOnlyOwnerAdministersTenant(t *testing.T) {
 		}
 	}
 }
+
+// Mexer no dinheiro registrado (recebimento pela loja, estorno, caixa do entregador) é só de
+// quem responde pelo financeiro.
+func TestOnlyOwnerAndManagerManageFinance(t *testing.T) {
+	for _, r := range Roles() {
+		want := r == "owner" || r == "manager"
+		if Can(r, FinanceManage) != want {
+			t.Errorf("%s: finance.manage = %v, esperado %v", r, Can(r, FinanceManage), want)
+		}
+	}
+}
