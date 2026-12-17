@@ -148,6 +148,8 @@ NOT_RUN (não é aprovação): leitor de tela; navegadores além do Chromium; re
 - `vite.config.ts`: porta 8080 ocupada por outro programa? `DELIVERY_API_URL` em `frontend/.env.development.local` (fora do Git) aponta para outra porta da API.
 
 ### Decisões pedidas ao dono
+- **Numeração (2026-12-16):** D-05 e D-06 do M0 (financeiro e planos) viraram D-07 e D-08, porque os números foram usados no M3; hospedagem passou a D-10 e stack a D-11 (tabela em `m0-diagnostico.md`).
+- **D-07, D-08, D-09 (M4):** financeiro, planos/assinaturas e rastreamento; dossiês em `docs/d07-financeiro.md`, `docs/d08-planos-assinaturas.md`, `docs/d09-rastreamento.md`.
 - **D-02, região inicial:** resolvida (Croatá-CE).
 - **D-03, provedor de mapas e geocodificação:** dossiê com fontes oficiais e recomendação em `docs/d03-provedor-mapas.md` (2026-12-07). Resumo anterior: agora avaliar para Croatá, município pequeno e com área rural grande, onde a cobertura de qualquer provedor tende a ser fraca. Opções a comparar quando a região estiver definida, conferindo preço, licença, cache e retenção nas fontes oficiais antes de recomendar:
   1. Google Maps Platform (Geocoding/Places): boa cobertura no Brasil; cobrança por uso; termos restringem cache e exibição em mapa de outro fornecedor.
@@ -301,4 +303,4 @@ Escopo do M3 na diretriz (§26): matrizes, contrato Go/Python, VRP, validação,
 1. Dono: conferir se as ruas e os bairros de Croatá batem com o uso local.
 2. M2, parte 3b (depois de ~30 dias de uso medido): autocomplete da Geoapify como complemento da LAI (`lai.Provider`), só depois de confirmar nos termos o direito de guardar resultados, com orçamento por tenant e métricas por provedor. Agendar `purge-observations` quando houver hospedagem.
 3. Convite de usuários e cadastro de membros pela API (hoje só pelo domínio/testes).
-4. M4: fila offline e PWA feitas (parte 1). Dono: entrar como entregador no app instalado, registrar passos sem rede e conferir o envio quando a rede volta (único item da parte 1 ainda não visto na tela). Tempo real (§17) feito (parte 2); conferir na tela o painel atualizando sozinho. Próximas partes do M4: financeiro, planos e rastreamento dependem de decisões do dono (D-07 em diante, a abrir).
+4. M4: fila offline e PWA feitas (parte 1). Dono: entrar como entregador no app instalado, registrar passos sem rede e conferir o envio quando a rede volta (único item da parte 1 ainda não visto na tela). Tempo real (§17) feito (parte 2); conferir na tela o painel atualizando sozinho. Próximas partes do M4 dependem das decisões **D-07** (financeiro, `docs/d07-financeiro.md`), **D-08** (planos e cobrança, `docs/d08-planos-assinaturas.md`) e **D-09** (rastreamento, `docs/d09-rastreamento.md`), abertas em 2026-12-16. Sem esperar a D-07 dá para fazer: recebimento registrado na entrega, caixa do entregador, ajuste/estorno e relatório do dia.

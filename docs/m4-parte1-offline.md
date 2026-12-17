@@ -1,8 +1,8 @@
 # M4, parte 1: PWA do entregador e fila offline (§18)
 
 Por que primeiro: é a base técnica das outras partes do M4 e não depende de decisão do dono nem de
-provedor. Financeiro, planos, assinaturas e rastreamento dependem de decisões do dono, ainda a abrir
-(D-07 em diante).
+provedor. Financeiro, planos, assinaturas e rastreamento dependem de decisões do dono
+(D-07, D-08 e D-09, dossiês abertos em 2026-12-16).
 
 ## Fatos verificados antes do desenho
 - Cada passo da entrega soma exatamente 1 à versão (`deliveries.go`, `runCourierStep`). Por isso a fila

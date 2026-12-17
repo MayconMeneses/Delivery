@@ -49,10 +49,15 @@
 | D-02 | Região inicial (cidade/estado) | M2 (LAI) | **Resolvida pelo dono em 2026-12-07:** Croatá, Ceará (IBGE 2304236, microrregião da Ibiapaba) |
 | D-03 | Provedor de mapas/geocodificação (Google, fornecedor OSM, instância própria) | M2 | **Resolvida em 2026-12-07: Geoapify** (ver `docs/d03-provedor-mapas.md`) |
 | D-04 | Perfil do primeiro estabelecimento (ramo, volume real, número de entregadores) | Metas e M3 | Informar quando houver cliente piloto |
-| D-05 | Modelo financeiro (taxa por entrega, diária do entregador, repasse) | M4 | Decidir antes do M4 |
-| D-06 | Planos e preços do SaaS | M4 | Decidir antes do M4 |
-| D-07 | Hospedagem/nuvem e orçamento mensal | M5/M6 | Decidir antes da homologação |
-| D-08 | Mudança de stack | — | Nenhuma: a stack já está aprovada |
+| ~~D-05~~ | Modelo financeiro | M4 | **Renumerada para D-07** em 2026-12-16 (o número D-05 foi usado no M3 para distâncias pelas ruas) |
+| ~~D-06~~ | Planos e preços do SaaS | M4 | **Renumerada para D-08** em 2026-12-16 (o número D-06 foi usado no M3 para replanejamento) |
+| D-05 | Distâncias e tempos pelas ruas (M3) | M3 | **Resolvida pelo dono:** OSRM próprio (`docs/d05-distancias-por-rua.md`) |
+| D-06 | Replanejar com entregadores na rua (M3) | — | Política provisória em uso; opções em aberto (`docs/d06-replanejamento.md`) |
+| D-07 | Financeiro do estabelecimento (pagamento do entregador, recebimento, caixa, ajustes) | M4 | Dossiê em `docs/d07-financeiro.md` (2026-12-16) |
+| D-08 | Planos, assinaturas e cobrança do SaaS | M4 | Dossiê em `docs/d08-planos-assinaturas.md` (2026-12-16) |
+| D-09 | Rastreamento do entregador (finalidade, janela, intervalo, retenção, base legal) | M4 | Dossiê em `docs/d09-rastreamento.md` (2026-12-16) |
+| D-10 | Hospedagem/nuvem e orçamento mensal (era D-07) | M5/M6 | Decidir antes da homologação |
+| D-11 | Mudança de stack (era D-08) | — | Nenhuma: a stack já está aprovada |
 
 Nenhuma das decisões pendentes impede o M1; elas bloqueiam marcos posteriores.
 
