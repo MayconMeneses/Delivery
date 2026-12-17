@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import { useLive } from '../lib/live'
 import TaskCard from '../components/TaskCard.vue'
-import { api, ApiError, type Courier, type CourierTask, type RouteNotice } from '../lib/api'
+import { api, ApiError, type Courier, type CourierCash, type CourierTask, type RouteNotice } from '../lib/api'
 import { noticeText } from '../lib/routes'
 import { commands, dismiss, loadTasks, needsLogin, offline, queuePersistent, saveTasks, startQueue, sync } from '../lib/courierQueue'
 import { me, sessionOffline } from '../lib/session'
@@ -14,6 +14,7 @@ import { courierStatus, label } from '../lib/labels'
 
 const tasks = ref<CourierTask[]>([])
 const courier = ref<Courier | null>(null)
+const cash = ref<CourierCash | null>(null)
 const loading = ref(true)
 const error = ref('')
 const notice = ref('')
@@ -30,12 +31,14 @@ const orderOf = (deliveryId: string) => tasks.value.find((t) => t.delivery.id ==
 async function load() {
   await sync() // primeiro o que ficou no aparelho, para a lista já vir com isso
   try {
-    const [t, c, n] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
+    const [t, c, n, money] = await Promise.all([api.tasks(), api.myCourier().catch((e) => {
       if (e instanceof ApiError && e.status === 404) return null
       throw e
-    }), api.routeNotice().catch(() => ({ pending: null }))]) // sem o aviso, as entregas continuam visíveis
+    }), api.routeNotice().catch(() => ({ pending: null })), // sem o aviso, as entregas continuam visíveis
+    api.myCash().catch(() => null)]) // idem para o caixa
     tasks.value = t
     courier.value = c
+    cash.value = money
     routeNotice.value = n.pending
     error.value = ''
     updatedAt.value = new Date()
@@ -112,6 +115,11 @@ onBeforeUnmount(() => {
       <div class="grow">
         <div class="muted">Sua situação</div>
         <strong>{{ label(courierStatus, courier.status) }}</strong>
+        <div v-if="cash && (cash.in_hand_cents !== 0 || cash.received_cents !== 0)" class="cash">
+          <template v-if="cash.in_hand_cents >= 0">Dinheiro com você: <strong>{{ formatCents(cash.in_hand_cents) }}</strong></template>
+          <template v-else>Você entregou <strong>{{ formatCents(-cash.in_hand_cents) }}</strong> a mais do que recebeu no sistema</template>
+          <span class="muted"> (para entregar à loja; confirmado só quando o gerente registra)</span>
+        </div>
       </div>
       <button v-if="courier.status !== 'inactive'" class="btn" :disabled="busy" @click="toggle">
         {{ courier.status === 'available' ? 'Ficar offline' : 'Ficar disponível' }}
@@ -165,6 +173,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.cash { margin-top: .3rem; }
 .courier { max-width: 560px; margin: 0 auto; padding: 1rem; display: grid; gap: .9rem; }
 .empty { display: grid; gap: .25rem; text-align: center; padding: 2rem 1rem; }
 </style>

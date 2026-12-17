@@ -767,6 +767,73 @@ paths:
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/finance/cash:
+    get:
+      tags: [finance]
+      summary: Caixa de todos os entregadores (finance.read)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Caixa por entregador, primeiro quem está com mais dinheiro
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/CourierCash" } }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/couriers/{id}/cash:
+    get:
+      tags: [finance]
+      summary: Caixa de um entregador e as últimas entregas de dinheiro (finance.read)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Caixa e histórico
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [cash, handovers]
+                properties:
+                  cash: { $ref: "#/components/schemas/CourierCash" }
+                  handovers: { type: array, items: { $ref: "#/components/schemas/CashHandover" } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/couriers/{id}/cash-handovers:
+    post:
+      tags: [finance]
+      summary: Registra o dinheiro que o entregador entregou à loja (finance.manage)
+      description: Valor diferente do que o entregador deveria ter exige observação; a diferença continua no saldo.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount_cents]
+              properties:
+                amount_cents: { type: integer, minimum: 1, maximum: 10000000 }
+                note: { type: string, maxLength: 200 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Entrega de dinheiro registrada
+          content: { application/json: { schema: { $ref: "#/components/schemas/CashHandover" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/courier/cash:
+    get:
+      tags: [finance]
+      summary: Entregador vê o próprio caixa (dinheiro com ele)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Caixa do entregador logado
+          content: { application/json: { schema: { $ref: "#/components/schemas/CourierCash" } } }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/v1/route-plans:
     post:
       tags: [routes]
@@ -1282,6 +1349,29 @@ components:
         recorded_by: { type: string, format: uuid }
         recorded_at: { type: string, format: date-time }
         device_at: { type: string, format: date-time }
+    CourierCash:
+      type: object
+      additionalProperties: false
+      required: [courier_id, name, received_cents, handed_cents, in_hand_cents, last_handover_at]
+      properties:
+        courier_id: { type: string, format: uuid }
+        name: { type: string }
+        received_cents: { type: integer, description: Dinheiro recebido (já com estornos) }
+        handed_cents: { type: integer, description: Dinheiro entregue à loja }
+        in_hand_cents: { type: integer, description: "Com o entregador: recebido - entregue (negativo = entregou a mais)" }
+        last_handover_at: { type: [string, "null"], format: date-time }
+    CashHandover:
+      type: object
+      additionalProperties: false
+      required: [id, courier_id, amount_cents, expected_cents, received_by, received_at]
+      properties:
+        id: { type: string, format: uuid }
+        courier_id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        expected_cents: { type: integer, description: Saldo no momento (retrato) }
+        note: { type: string }
+        received_by: { type: string, format: uuid }
+        received_at: { type: string, format: date-time }
     CourierTask:
       type: object
       properties:

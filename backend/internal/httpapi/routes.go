@@ -106,6 +106,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	s.deliveryRoutes(mux)
 	s.routingRoutes(mux)
 	s.financeRoutes(mux)
+	s.cashRoutes(mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

@@ -120,6 +120,19 @@ export interface CourierTask {
   stop_position: number | null
 }
 
+/** Caixa do entregador: dinheiro recebido (com estornos), entregue à loja e o que está com ele. */
+export interface CourierCash {
+  courier_id: string
+  name: string
+  received_cents: number
+  handed_cents: number
+  in_hand_cents: number
+  last_handover_at: string | null
+}
+export interface CashHandover {
+  id: string; courier_id: string; amount_cents: number; expected_cents: number; note?: string; received_by: string; received_at: string
+}
+
 export interface EstablishmentLocation { lat: number; lng: number; return_to_origin: boolean; version: number }
 export interface RoutePlan {
   id: string
@@ -272,6 +285,7 @@ export const api = {
   setCourierStatus: (id: string, status: string, key: string) =>
     request<Courier>('POST', `/api/v1/couriers/${enc(id)}/status`, { status }, key),
   tasks: () => request<CourierTask[]>('GET', '/api/v1/courier/tasks'),
+  myCash: () => request<CourierCash>('GET', '/api/v1/courier/cash'),
   routeNotice: () => request<{ pending: RouteNotice | null }>('GET', '/api/v1/courier/route-notice'),
   acknowledgeRoute: (id: string, key: string) =>
     request<{ route_id: string; revision: number; acknowledged_at: string }>('POST', `/api/v1/courier/routes/${enc(id)}/acknowledge`, undefined, key),
