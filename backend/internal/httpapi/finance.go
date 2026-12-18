@@ -135,6 +135,81 @@ func (s *server) cashRoutes(mux *http.ServeMux) {
 	})
 }
 
+func (s *server) payRoutes(mux *http.ServeMux) {
+	s.handle(mux, "GET", "/api/v1/finance/courier-pay", func(w http.ResponseWriter, r *http.Request) {
+		from, to, err := finance.ParseRange(r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.query(w, r, one(access.FinanceRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return finance.Pay(ctx, tx, from, to, nil)
+		})
+	})
+	s.handle(mux, "GET", "/api/v1/finance/courier-pay/rules", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.FinanceRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return finance.Rules(ctx, tx)
+		})
+	})
+	s.handle(mux, "POST", "/api/v1/finance/courier-pay/rules", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Kind             string `json:"kind"`
+			PerDeliveryCents int64  `json:"per_delivery_cents"`
+			DailyCents       int64  `json:"daily_cents"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.FinanceManage), "courier_pay.rule_set", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return finance.SetRule(ctx, tx, p.UserID, in.Kind, in.PerDeliveryCents, in.DailyCents)
+			})
+	})
+	s.handle(mux, "POST", "/api/v1/deliveries/{id}/trip-pay", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			AmountCents int64  `json:"amount_cents"`
+			Reason      string `json:"reason"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.FinanceManage), "courier_pay.trip_pay", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return finance.PayTrip(ctx, tx, p.UserID, r.PathValue("id"), in.AmountCents, in.Reason)
+			})
+	})
+	s.handle(mux, "POST", "/api/v1/courier-pay-adjustments/{id}/reverse", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Reason string `json:"reason"`
+		}
+		if err := decode(w, r, &in); err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.command(w, r, one(access.FinanceManage), "courier_pay.trip_reverse", in, http.StatusCreated,
+			func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+				return finance.ReverseAdjustment(ctx, tx, p.UserID, r.PathValue("id"), in.Reason)
+			})
+	})
+	// Entregador: só o próprio pagamento (o usuário logado define qual).
+	s.handle(mux, "GET", "/api/v1/courier/pay", func(w http.ResponseWriter, r *http.Request) {
+		from, to, err := finance.ParseRange(r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.query(w, r, one(access.DeliveriesCourierOps), func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {
+			id, err := finance.CourierIDForUser(ctx, tx, p.UserID)
+			if err != nil {
+				return nil, err
+			}
+			return finance.Pay(ctx, tx, from, to, &id)
+		})
+	})
+}
+
 func orderExists(ctx context.Context, tx pgx.Tx, id string) error {
 	var x string
 	return apperr.FromDB(tx.QueryRow(ctx, `SELECT id::text FROM app.orders WHERE id = $1`, id).Scan(&x))

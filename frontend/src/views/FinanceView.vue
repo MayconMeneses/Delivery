@@ -3,6 +3,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import OrderPayments from '../components/OrderPayments.vue'
+import CourierPayPanel from '../components/CourierPayPanel.vue'
 import { api, ApiError, type CourierCash, type DailyReport } from '../lib/api'
 import { withIntent } from '../lib/intent'
 import { formatCents, parseReais, shortId, timeHM } from '../lib/format'
@@ -19,6 +20,7 @@ const error = ref('')
 const notice = ref('')
 const updatedAt = ref<Date | null>(null)
 const open = ref<string | null>(null)
+const payPanel = ref<InstanceType<typeof CourierPayPanel> | null>(null)
 const manage = can('finance.manage')
 // Formulário de entrega de dinheiro aberto (um por vez).
 const handing = ref<string | null>(null)
@@ -71,7 +73,7 @@ async function handover(c: CourierCash) {
   }
 }
 
-useLive(() => void load(), 30000)
+useLive(() => { void load(); void payPanel.value?.load() }, 30000)
 onMounted(() => { void load() })
 </script>
 
@@ -166,6 +168,8 @@ onMounted(() => { void load() })
         </li>
       </ul>
     </section>
+
+    <CourierPayPanel ref="payPanel" />
   </main>
 </template>
 
