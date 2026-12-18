@@ -3,7 +3,7 @@ import { useRouter } from 'vue-router'
 import { api, ApiError } from '../lib/api'
 import { label, roleLabel } from '../lib/labels'
 import { discardAll, unsent } from '../lib/courierQueue'
-import { forgetSession, me } from '../lib/session'
+import { can, forgetSession, me } from '../lib/session'
 
 defineProps<{ title: string }>()
 const router = useRouter()
@@ -33,6 +33,16 @@ async function logout() {
       <h1>{{ title }}</h1>
       <span class="muted">{{ me ? label(roleLabel, me.role) : '' }}</span>
     </div>
+    <nav v-if="can('finance.read')" class="nav" aria-label="Seções">
+      <RouterLink :to="{ name: 'panel' }">Pedidos</RouterLink>
+      <RouterLink :to="{ name: 'finance' }">Financeiro</RouterLink>
+    </nav>
     <button class="btn-link" type="button" @click="logout">Sair</button>
   </header>
 </template>
+
+<style scoped>
+.nav { display: flex; gap: .9rem; margin-left: auto; margin-right: 1rem; }
+.nav a { font-weight: 600; color: inherit; text-decoration: none; padding: .3rem 0; border-bottom: 2px solid transparent; }
+.nav a.router-link-exact-active { border-bottom-color: #fff; }
+</style>

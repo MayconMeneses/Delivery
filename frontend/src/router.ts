@@ -7,6 +7,7 @@ export const router = createRouter({
     { path: '/', redirect: '/painel' },
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/painel', name: 'panel', component: () => import('./views/PanelView.vue'), meta: { roles: ['owner', 'manager', 'dispatcher', 'attendant', 'auditor'] } },
+    { path: '/financeiro', name: 'finance', component: () => import('./views/FinanceView.vue'), meta: { roles: ['owner', 'manager', 'auditor'] } },
     { path: '/entregador', name: 'courier', component: () => import('./views/CourierView.vue'), meta: { roles: ['courier'] } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

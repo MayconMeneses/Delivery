@@ -5,6 +5,7 @@ import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, shortId } from '../lib/format'
 import { courierStatus, deliveryStatus, label, orderStatus, paymentMethod } from '../lib/labels'
 import { can } from '../lib/session'
+import OrderPayments from './OrderPayments.vue'
 
 const props = defineProps<{ item: BoardItem; couriers: Courier[] }>()
 const emit = defineEmits<{ changed: [message?: string] }>()
@@ -14,6 +15,7 @@ const error = ref('')
 const courierId = ref(props.item.courier_id ?? '')
 const cancelling = ref(false)
 const reason = ref('')
+const showPayments = ref(false)
 
 const o = computed(() => props.item)
 const beforePickup = computed(() => ['pending', 'assigned'].includes(o.value.delivery_status))
@@ -87,6 +89,13 @@ function cancel() {
         <span v-if="o.address.quality !== 'confirmed_manual'" class="warn"> · localização não confirmada</span>
       </div>
       <div v-if="assignedName" class="muted">Entregador: <strong>{{ assignedName }}</strong></div>
+    </div>
+
+    <div v-if="can('finance.read')">
+      <button class="btn-link" type="button" :aria-expanded="showPayments" @click="showPayments = !showPayments">
+        {{ showPayments ? 'Fechar pagamentos' : 'Pagamentos' }}
+      </button>
+      <OrderPayments v-if="showPayments" :order-id="o.id" :total-cents="o.total_cents" />
     </div>
 
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
