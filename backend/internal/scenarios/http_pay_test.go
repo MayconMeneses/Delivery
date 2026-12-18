@@ -119,7 +119,7 @@ func TestHTTPCourierPay(t *testing.T) {
 		expect(t, rule("daily_plus_per_delivery", 300, 700), 201, "volta a regra do teste")
 	})
 
-	t.Run("viagem sem sucesso: não paga até o gerente decidir, e uma vez só", func(t *testing.T) {
+	t.Run("viagem sem sucesso: não paga até o gerente decidir, e um pagamento ativo por vez", func(t *testing.T) {
 		failed := failedWith(t, f, f.courierA.ID, f.courierUA)
 		r := report(owner, panel)
 		var trip *finance.FailedTrip
@@ -168,6 +168,40 @@ func TestHTTPCourierPay(t *testing.T) {
 				t.Fatalf("viagem estornada: %+v", v)
 			}
 		}
+		// Estornou porque errou o valor: paga de novo com o valor certo (dono, 2026-12-18).
+		again := pay(failed.ID, 500, "valor certo da ida à zona rural")
+		expect(t, again, 201, "pagar de novo depois do estorno")
+		var adj2 finance.PayAdjustment
+		again.json(t, &adj2)
+		expect(t, pay(failed.ID, 500, "de novo"), 409, "dois pagamentos ativos da mesma viagem")
+		if a := row(report(owner, panel), f.courierA.ID); a.AdjustmentsCents != 500 || a.TotalCents != 1800 {
+			t.Fatalf("depois de pagar de novo: %+v", a)
+		}
+		expect(t, owner.do("POST", "/api/v1/courier-pay-adjustments/"+adj2.ID+"/reverse", map[string]any{"reason": "viagem não aconteceu"}, ids.New(), nil), 201, "estornar o segundo")
+		third := pay(failed.ID, 450, "terceira tentativa")
+		expect(t, third, 201, "pagar pela terceira vez")
+		var adj3 finance.PayAdjustment
+		third.json(t, &adj3)
+		expect(t, pay(failed.ID, 450, "de novo"), 409, "e de novo, sem estorno")
+		if a := row(report(owner, panel), f.courierA.ID); a.AdjustmentsCents != 450 || a.TotalCents != 1750 {
+			t.Fatalf("depois da terceira: %+v", a)
+		}
+		// O banco segura mesmo sem o código: segundo pagamento preso ao mesmo estorno, e
+		// estorno de pagamento de outra viagem.
+		other := failedWith(t, f, f.courierA.ID, f.courierUA)
+		for _, q := range []string{
+			`INSERT INTO app.courier_pay_adjustments (delivery_id, courier_id, kind, amount_cents, after_reversal_id, reason, recorded_by)
+			 SELECT delivery_id, courier_id, 'trip_pay', 1, after_reversal_id, 'x', recorded_by FROM app.courier_pay_adjustments WHERE id = '` + adj2.ID + `'`,
+			`INSERT INTO app.courier_pay_adjustments (delivery_id, courier_id, kind, amount_cents, reason, recorded_by)
+			 SELECT delivery_id, courier_id, 'trip_pay', 1, 'x', recorded_by FROM app.courier_pay_adjustments WHERE id = '` + adj2.ID + `'`,
+			`INSERT INTO app.courier_pay_adjustments (delivery_id, courier_id, kind, amount_cents, reverses_id, reason, recorded_by)
+			 SELECT '` + other.ID + `', courier_id, 'reversal', -1, id, 'x', recorded_by FROM app.courier_pay_adjustments WHERE id = '` + adj3.ID + `'`,
+		} {
+			err := in(t, f.dispatcher, func(ctx context.Context, tx pgx.Tx) error { _, err := tx.Exec(ctx, q); return err })
+			if err == nil || !strings.Contains(err.Error(), "courier_pay_adjustments_") {
+				t.Fatalf("o banco aceitou ou recusou por outro motivo (%v): %s", err, q)
+			}
+		}
 	})
 
 	t.Run("dia pelo fuso da loja", func(t *testing.T) {
@@ -187,7 +221,7 @@ func TestHTTPCourierPay(t *testing.T) {
 
 	t.Run("cada entregador vê só o próprio pagamento", func(t *testing.T) {
 		a := report(courierA, "/api/v1/courier/pay")
-		if len(a.Couriers) != 1 || a.Couriers[0].CourierID != f.courierA.ID || a.Couriers[0].TotalCents != 1300 {
+		if len(a.Couriers) != 1 || a.Couriers[0].CourierID != f.courierA.ID || a.Couriers[0].TotalCents != 1750 {
 			t.Fatalf("A vê: %+v", a.Couriers)
 		}
 		for _, v := range a.FailedTrips {

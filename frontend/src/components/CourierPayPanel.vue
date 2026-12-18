@@ -181,7 +181,7 @@ onMounted(() => { void load() })
             <span v-if="t.adjustment_id" class="badge badge-ok">Paga {{ formatCents(t.paid_cents) }}</span>
             <span v-else-if="t.reversed" class="badge">Pagamento estornado</span>
             <span v-else class="badge">Não paga</span>
-            <button v-if="manage && !t.reversed && tripOpen !== t.delivery_id" class="btn-link" type="button" @click="openTrip(t)">
+            <button v-if="manage && tripOpen !== t.delivery_id" class="btn-link" type="button" @click="openTrip(t)">
               {{ t.adjustment_id ? 'Estornar' : 'Pagar viagem' }}
             </button>
           </div>

@@ -114,13 +114,13 @@ func cleanReason(reason string) (string, error) {
 	return reason, nil
 }
 
-func insertAdjustment(ctx context.Context, tx pgx.Tx, actor, action, deliveryID, courierID, kind string, amount int64, reverses *string, reason string) (PayAdjustment, error) {
+func insertAdjustment(ctx context.Context, tx pgx.Tx, actor, action, deliveryID, courierID, kind string, amount int64, reverses, afterReversal *string, reason string) (PayAdjustment, error) {
 	var a PayAdjustment
 	err := tx.QueryRow(ctx, `
-		INSERT INTO app.courier_pay_adjustments (delivery_id, courier_id, kind, amount_cents, reverses_id, reason, recorded_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		INSERT INTO app.courier_pay_adjustments (delivery_id, courier_id, kind, amount_cents, reverses_id, after_reversal_id, reason, recorded_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 		RETURNING id, delivery_id, courier_id, kind, amount_cents, reverses_id, reason, recorded_by, recorded_at`,
-		deliveryID, courierID, kind, amount, reverses, reason, actor).
+		deliveryID, courierID, kind, amount, reverses, afterReversal, reason, actor).
 		Scan(&a.ID, &a.DeliveryID, &a.CourierID, &a.Kind, &a.AmountCents, &a.ReversesID, &a.Reason, &a.RecordedBy, &a.RecordedAt)
 	if err != nil {
 		return PayAdjustment{}, apperr.FromDB(err)
@@ -129,7 +129,8 @@ func insertAdjustment(ctx context.Context, tx pgx.Tx, actor, action, deliveryID,
 }
 
 // PayTrip paga uma viagem que não deu certo. Só entrega com insucesso; o entregador vem da
-// entrega (nunca do pedido HTTP); uma vez por entrega (o banco garante).
+// entrega (nunca do pedido HTTP). Um pagamento ativo por viagem: pagar de novo só depois de
+// estornar, e o novo pagamento fica preso ao estorno que o liberou (o banco garante).
 func PayTrip(ctx context.Context, tx pgx.Tx, actor, deliveryID string, amount int64, reason string) (PayAdjustment, error) {
 	reason, err := cleanReason(reason)
 	if err != nil {
@@ -147,7 +148,24 @@ func PayTrip(ctx context.Context, tx pgx.Tx, actor, deliveryID string, amount in
 	if status != "failed" || courierID == "" {
 		return PayAdjustment{}, apperr.New(apperr.ErrInvalid, "só se paga viagem de entrega com insucesso")
 	}
-	return insertAdjustment(ctx, tx, actor, "courier_pay.trip_paid", deliveryID, courierID, "trip_pay", amount, nil, reason)
+	// A entrega está travada acima, então a leitura abaixo não corre com outro pagamento.
+	var active bool
+	var freeReversal *string
+	err = tx.QueryRow(ctx, `
+		SELECT EXISTS (SELECT 1 FROM app.courier_pay_adjustments p
+		                WHERE p.delivery_id = $1 AND p.kind = 'trip_pay'
+		                  AND NOT EXISTS (SELECT 1 FROM app.courier_pay_adjustments r WHERE r.reverses_id = p.id)),
+		       (SELECT r.id::text FROM app.courier_pay_adjustments r
+		         WHERE r.delivery_id = $1 AND r.kind = 'reversal'
+		           AND NOT EXISTS (SELECT 1 FROM app.courier_pay_adjustments p WHERE p.after_reversal_id = r.id)
+		         LIMIT 1)`, deliveryID).Scan(&active, &freeReversal)
+	if err != nil {
+		return PayAdjustment{}, apperr.FromDB(err)
+	}
+	if active {
+		return PayAdjustment{}, apperr.New(apperr.ErrConflict, "esta viagem já está paga; para mudar o valor, estorne antes")
+	}
+	return insertAdjustment(ctx, tx, actor, "courier_pay.trip_paid", deliveryID, courierID, "trip_pay", amount, nil, freeReversal, reason)
 }
 
 // ReverseAdjustment desfaz o pagamento de uma viagem, com motivo. Estorno de estorno: 409.
@@ -166,7 +184,7 @@ func ReverseAdjustment(ctx context.Context, tx pgx.Tx, actor, id, reason string)
 	if kind != "trip_pay" {
 		return PayAdjustment{}, apperr.New(apperr.ErrConflict, "estorno não se estorna")
 	}
-	return insertAdjustment(ctx, tx, actor, "courier_pay.trip_reversed", deliveryID, courierID, "reversal", -amount, &id, reason)
+	return insertAdjustment(ctx, tx, actor, "courier_pay.trip_reversed", deliveryID, courierID, "reversal", -amount, &id, nil, reason)
 }
 
 // ParseRange lê o período (AAAA-MM-DD); vazio = hoje. No máximo 31 dias.
@@ -208,7 +226,7 @@ type FailedTrip struct {
 	FailureReason string    `json:"failure_reason"`
 	PaidCents     int64     `json:"paid_cents"`
 	AdjustmentID  *string   `json:"adjustment_id"` // pagamento vigente (não estornado), se houver
-	Reversed      bool      `json:"reversed"`      // já foi pago e estornado: não se paga de novo
+	Reversed      bool      `json:"reversed"`      // já houve estorno (pode ser paga de novo)
 }
 
 type PayReport struct {
