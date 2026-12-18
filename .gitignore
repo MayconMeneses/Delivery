@@ -28,3 +28,6 @@ Thumbs.db
 
 # configuração local de ferramentas do editor
 /.claude/
+
+# anotações locais do ambiente (fora do Git)
+*.local.md
