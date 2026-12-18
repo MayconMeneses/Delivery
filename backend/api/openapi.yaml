@@ -797,6 +797,118 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/DailyReport" } } }
         "403": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/finance/courier-pay:
+    get:
+      tags: [finance]
+      summary: Pagamento dos entregadores no período (finance.read; só cálculo)
+      parameters:
+        - { name: from, in: query, required: false, description: "AAAA-MM-DD; junto com to (até 31 dias); sem os dois, hoje", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Pagamento por entregador e viagens sem sucesso
+          content: { application/json: { schema: { $ref: "#/components/schemas/PayReport" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/finance/courier-pay/rules:
+    get:
+      tags: [finance]
+      summary: Regras de pagamento, da mais nova (vigente) para a mais velha (finance.read)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Regras
+          content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PayRule" } } } }
+        "403": { $ref: "#/components/responses/Problem" }
+    post:
+      tags: [finance]
+      summary: Nova regra de pagamento, vigente a partir de agora (finance.manage)
+      description: A hora de início é sempre a do servidor; entregas já concluídas não mudam de valor.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [none, per_delivery, daily_plus_per_delivery] }
+                per_delivery_cents: { type: integer, minimum: 0, maximum: 100000 }
+                daily_cents: { type: integer, minimum: 0, maximum: 100000 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Regra gravada
+          content: { application/json: { schema: { $ref: "#/components/schemas/PayRule" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/deliveries/{id}/trip-pay:
+    post:
+      tags: [finance]
+      summary: Paga a viagem de uma entrega com insucesso (finance.manage; uma vez por entrega)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [amount_cents, reason]
+              properties:
+                amount_cents: { type: integer, minimum: 1, maximum: 100000 }
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Viagem paga
+          content: { application/json: { schema: { $ref: "#/components/schemas/PayAdjustment" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/courier-pay-adjustments/{id}/reverse:
+    post:
+      tags: [finance]
+      summary: Estorna o pagamento de uma viagem, com motivo (finance.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Estorno gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/PayAdjustment" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/courier/pay:
+    get:
+      tags: [finance]
+      summary: Entregador vê o próprio pagamento no período
+      parameters:
+        - { name: from, in: query, required: false, description: "AAAA-MM-DD; junto com to (até 31 dias); sem os dois, hoje", schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Pagamento do entregador logado
+          content: { application/json: { schema: { $ref: "#/components/schemas/PayReport" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/couriers/{id}/cash:
     get:
       tags: [finance]
@@ -1399,6 +1511,70 @@ components:
               total_cents: { type: integer }
               received_cents: { type: integer }
               courier_name: { type: [string, "null"] }
+    PayRule:
+      type: object
+      additionalProperties: false
+      required: [id, kind, per_delivery_cents, daily_cents, effective_from, created_by]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [none, per_delivery, daily_plus_per_delivery] }
+        per_delivery_cents: { type: integer }
+        daily_cents: { type: integer }
+        effective_from: { type: string, format: date-time }
+        created_by: { type: string, format: uuid }
+    PayAdjustment:
+      type: object
+      additionalProperties: false
+      required: [id, delivery_id, courier_id, kind, amount_cents, reverses_id, reason, recorded_by, recorded_at]
+      properties:
+        id: { type: string, format: uuid }
+        delivery_id: { type: string, format: uuid }
+        courier_id: { type: string, format: uuid }
+        kind: { type: string, enum: [trip_pay, reversal] }
+        amount_cents: { type: integer }
+        reverses_id: { type: [string, "null"], format: uuid }
+        reason: { type: string }
+        recorded_by: { type: string, format: uuid }
+        recorded_at: { type: string, format: date-time }
+    PayReport:
+      type: object
+      additionalProperties: false
+      required: [from, to, timezone, couriers, failed_trips]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        timezone: { type: string }
+        couriers:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [courier_id, name, deliveries, per_delivery_cents, days, daily_cents, adjustments_cents, total_cents]
+            properties:
+              courier_id: { type: string, format: uuid }
+              name: { type: string }
+              deliveries: { type: integer }
+              per_delivery_cents: { type: integer }
+              days: { type: integer }
+              daily_cents: { type: integer }
+              adjustments_cents: { type: integer }
+              total_cents: { type: integer }
+        failed_trips:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [delivery_id, order_id, courier_id, courier_name, finished_at, failure_reason, paid_cents, adjustment_id, reversed]
+            properties:
+              delivery_id: { type: string, format: uuid }
+              order_id: { type: string, format: uuid }
+              courier_id: { type: string, format: uuid }
+              courier_name: { type: string }
+              finished_at: { type: string, format: date-time }
+              failure_reason: { type: string }
+              paid_cents: { type: integer }
+              adjustment_id: { type: [string, "null"], format: uuid }
+              reversed: { type: boolean }
     CourierCash:
       type: object
       additionalProperties: false

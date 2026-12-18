@@ -83,3 +83,22 @@ O sistema **registra e confere** dinheiro; não guarda nem processa (§2).
 ### Não verificado (NOT_RUN)
 - Telas com login de gerente e auditor (o dono conferiu a tela Financeiro com login real em 2026-12-18: tudo certo).
 - Visão do auditor sem botões de ação (o código esconde pelo `finance.manage`; não conferido na tela).
+
+## Parte 4: pagamento do entregador (2026-12-18, decisão D-07)
+- **Só cálculo:** o sistema mostra quanto cada entregador tem a receber no período; não paga, não guarda saldo, não marca "pago".
+- **Regra por estabelecimento** (`courier_pay_rules`, só inclusão): sem cálculo, valor fixo por entrega, ou diária + valor por entrega. Cada regra vale **a partir da hora em que foi gravada**; essa hora é imposta pelo banco (gatilho), então nem um pedido malfeito consegue gravar regra retroativa. Uma entrega é paga pela regra vigente na hora em que foi concluída (hora do servidor); mudar a regra não muda entregas passadas.
+- **Diária (regra provisória, o dono não definiu "dia trabalhado"):** conta o dia em que o entregador concluiu ao menos uma entrega, no fuso da loja, com a regra vigente na primeira entrega do dia. Barato de mudar se o piloto pedir outra coisa.
+- **Viagem sem sucesso:** não é paga por padrão. O gerente (`finance.manage`) pode pagar uma entrega com insucesso, com valor e motivo (`courier_pay_adjustments`); uma vez por entrega (índice único); correção só por estorno com motivo; o pagamento estornado não volta a ser pago (**provisório, a confirmar com o dono**: se o gerente errar o valor e estornar, aquela viagem não pode mais ser paga no sistema). Cancelamento depois da saída não existe no sistema (pedido só se cancela antes da coleta), então não há esse caso.
+- **Rotas:** `GET /finance/courier-pay?from=&to=` (até 31 dias; sem datas, hoje) e `GET/POST /finance/courier-pay/rules`; `POST /deliveries/{id}/trip-pay`; `POST /courier-pay-adjustments/{id}/reverse`; `GET /courier/pay` (o próprio entregador).
+- **Telas:** seção "Pagamento dos entregadores" na tela Financeiro (regra atual e troca de regra, período, total por entregador, viagens sem sucesso com "Pagar viagem" e "Estornar"); na tela do entregador, "Você ganhou hoje".
+- Verificado também: a hora de conclusão (`finished_at`) é a do servidor, então o fechamento do dia (3c) já estava certo.
+
+### Verificado
+- `TestHTTPCourierPay` (7 subtestes): regra vale só daqui em diante; regra inválida 422 e data retroativa ignorada pelo banco; viagem sem sucesso fora do total até o gerente pagar, pagamento duplo 409, estorno e estorno de estorno; dia pelo fuso da loja (23:30 de São Paulo); cada entregador vê só o próprio; período inválido 422; despachante, entregador e auditor sem permissão de mudar; outro estabelecimento 404 e não vê nada; regra e ajuste sem UPDATE e DELETE.
+- Suítes: backend com gofmt e vet limpos e os 11 pacotes ok (banco e OSRM reais); app 110/110 com os testes contra a API real; build ok.
+- Mutações pegas (com teste de controle antes e exigindo a linha do teste que falhou): regra pela hora atual em vez da conclusão; dia em UTC; insucesso contado como entrega; viagem paga em entrega concluída; entregador vendo todos (refeita: a primeira versão da mutação não compilava e foi descartada); diária pela regra da última entrega do dia; índice de viagem única removido do banco de testes (restaurado); no app, diária não zerada na regra por entrega e valor por entrega zero aceito.
+- Navegador, com a API **simulada na página**: regra sem diária barrada sem enviar; com diária envia `{kind: daily_plus_per_delivery, per_delivery_cents: 600, daily_cents: 4000}`; pagar viagem sem motivo barrado; com motivo envia `{amount_cents: 500, reason}` e a linha passa a "Paga R$ 5,00 · Estornar"; 375 px sem rolagem lateral.
+
+### Não verificado (NOT_RUN)
+- Telas com login real; "Você ganhou hoje" na tela do entregador não foi vista no navegador.
+- Aviso em tempo real quando a regra ou um pagamento de viagem muda (a seção recarrega junto com a tela Financeiro, a cada 30 s, e ao trocar o período).

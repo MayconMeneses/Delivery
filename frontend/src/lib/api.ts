@@ -144,6 +144,17 @@ export interface DailyReport {
   date: string; timezone: string; by_method: { cash: number; card: number; pix: number }
   receipts_cents: number; reversals_cents: number; net_cents: number; handed_cents: number; divergences: Divergence[]
 }
+export type PayKind = 'none' | 'per_delivery' | 'daily_plus_per_delivery'
+export interface PayRule { id: string; kind: PayKind; per_delivery_cents: number; daily_cents: number; effective_from: string; created_by: string }
+export interface CourierPay {
+  courier_id: string; name: string; deliveries: number; per_delivery_cents: number; days: number
+  daily_cents: number; adjustments_cents: number; total_cents: number
+}
+export interface FailedTrip {
+  delivery_id: string; order_id: string; courier_id: string; courier_name: string; finished_at: string
+  failure_reason: string; paid_cents: number; adjustment_id: string | null; reversed: boolean
+}
+export interface PayReport { from: string; to: string; timezone: string; couriers: CourierPay[]; failed_trips: FailedTrip[] }
 export interface CashHandover {
   id: string; courier_id: string; amount_cents: number; expected_cents: number; note?: string; received_by: string; received_at: string
 }
@@ -307,6 +318,16 @@ export const api = {
   reversePayment: (entryId: string, reason: string, key: string) =>
     request<PaymentEntry>('POST', `/api/v1/payments/${enc(entryId)}/reverse`, { reason }, key),
   daily: (date?: string) => request<DailyReport>('GET', '/api/v1/finance/daily' + (date ? `?date=${enc(date)}` : '')),
+  courierPay: (from?: string, to?: string) =>
+    request<PayReport>('GET', '/api/v1/finance/courier-pay' + (from && to ? `?from=${enc(from)}&to=${enc(to)}` : '')),
+  myPay: () => request<PayReport>('GET', '/api/v1/courier/pay'),
+  payRules: () => request<PayRule[]>('GET', '/api/v1/finance/courier-pay/rules'),
+  setPayRule: (kind: PayKind, perDeliveryCents: number, dailyCents: number, key: string) =>
+    request<PayRule>('POST', '/api/v1/finance/courier-pay/rules', { kind, per_delivery_cents: perDeliveryCents, daily_cents: dailyCents }, key),
+  payTrip: (deliveryId: string, amountCents: number, reason: string, key: string) =>
+    request<unknown>('POST', `/api/v1/deliveries/${enc(deliveryId)}/trip-pay`, { amount_cents: amountCents, reason }, key),
+  reverseTripPay: (adjustmentId: string, reason: string, key: string) =>
+    request<unknown>('POST', `/api/v1/courier-pay-adjustments/${enc(adjustmentId)}/reverse`, { reason }, key),
   cashAll: () => request<CourierCash[]>('GET', '/api/v1/finance/cash'),
   recordHandover: (courierId: string, amountCents: number, note: string, key: string) =>
     request<CashHandover>('POST', `/api/v1/couriers/${enc(courierId)}/cash-handovers`, { amount_cents: amountCents, note }, key),
