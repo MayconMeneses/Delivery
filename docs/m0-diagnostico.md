@@ -53,9 +53,9 @@
 | ~~D-06~~ | Planos e preços do SaaS | M4 | **Renumerada para D-08** em 2026-12-16 (o número D-06 foi usado no M3 para replanejamento) |
 | D-05 | Distâncias e tempos pelas ruas (M3) | M3 | **Resolvida pelo dono:** OSRM próprio (`docs/d05-distancias-por-rua.md`) |
 | D-06 | Replanejar com entregadores na rua (M3) | — | Política provisória em uso; opções em aberto (`docs/d06-replanejamento.md`) |
-| D-07 | Financeiro do estabelecimento (pagamento do entregador, recebimento, caixa, ajustes) | M4 | Dossiê em `docs/d07-financeiro.md` (2026-12-16) |
-| D-08 | Planos, assinaturas e cobrança do SaaS | M4 | Dossiê em `docs/d08-planos-assinaturas.md` (2026-12-16) |
-| D-09 | Rastreamento do entregador (finalidade, janela, intervalo, retenção, base legal) | M4 | Dossiê em `docs/d09-rastreamento.md` (2026-12-16) |
+| D-07 | Financeiro do estabelecimento (pagamento do entregador, recebimento, caixa, ajustes) | M4 | **Decidida em 2026-12-18** (`docs/d07-financeiro.md`) |
+| D-08 | Planos, assinaturas e cobrança do SaaS | M4 | **Decidida em 2026-12-18** (`docs/d08-planos-assinaturas.md`) |
+| D-09 | Rastreamento do entregador (finalidade, janela, intervalo, retenção, base legal) | M4 | **Decidida em 2026-12-18** (`docs/d09-rastreamento.md`); produção só após análise jurídica |
 | D-10 | Hospedagem/nuvem e orçamento mensal (era D-07) | M5/M6 | Decidir antes da homologação |
 | D-11 | Mudança de stack (era D-08) | — | Nenhuma: a stack já está aprovada |
 

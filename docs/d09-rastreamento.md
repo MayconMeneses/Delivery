@@ -2,6 +2,13 @@
 
 **Situação:** aberto em 2026-12-16. Nada implementado. As bases legais abaixo são **pontos a validar com jurídico**, não conclusão (§20).
 
+## Decisão do dono (2026-12-18)
+1. **Finalidade:** o despachante ver no mapa quem está na rua; usar a posição real no replanejamento; e **o cliente acompanhar o pedido**. A parte do cliente vem depois das duas primeiras e exige desenho próprio (hoje não há tela de cliente): link por pedido, que expira, mostrando só a posição durante aquela entrega.
+2. **Quando liga:** só da saída para uma entrega até a última conclusão. Nunca fora do turno.
+3. **Retenção:** posição ao vivo é só a última; trajeto 30 dias, apagado automaticamente.
+4. **LGPD:** desenvolver com dados de teste, com aviso na tela e acesso do entregador ao próprio histórico; **ligar em produção só depois da análise com advogado**.
+5. **Intervalo (não perguntado, padrão provisório):** a cada 30 s ou 100 m; confirmar depois de medir bateria e dados num celular real.
+
 ## O que a diretriz já fixa (não depende de decisão)
 - Rastreamento precisa de finalidade, quem acessa, janela de operação, intervalo, consumo de bateria e dados, e retenção definidos (§18).
 - A tela mostra a hora, a precisão e a idade da última posição. **Sem atualização não quer dizer que ele está parado no último ponto** (§18).

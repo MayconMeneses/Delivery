@@ -1,6 +1,13 @@
 # D-07: financeiro do estabelecimento (dossiê para decisão)
 
 **Situação:** aberto em 2026-12-16. Nada do financeiro do M4 foi implementado; este dossiê prepara a decisão.
+
+## Decisão do dono (2026-12-18)
+1. **Pagamento do entregador:** fixo por entrega, diária + por entrega, ou não calcular, à escolha de cada estabelecimento. Parte da taxa e por distância ficam para depois do piloto. Regras com vigência: mudar a regra não muda entregas passadas.
+2. **Insucesso ou cancelamento depois da saída:** o gerente decide caso a caso; o padrão é não pagar; o pagamento vira ajuste com motivo.
+3. **Taxa de entrega do cliente:** continua digitada no pedido, com sugestão por tabela de bairros.
+4. **Fora da primeira versão:** taxa da maquininha e do Pix, emissão fiscal, integração com maquininha ou banco e conciliação com extrato.
+5. **Fechamento:** caixa do entregador + resumo do dia (já feitos nas partes 3b e 3c, ver `m4-parte3-financeiro.md`).
 **Depende de:** D-04 (perfil do primeiro estabelecimento: ramo, volume, número de entregadores e como eles são pagos hoje).
 **Numeração:** no diagnóstico do M0 este tema era a "D-05"; o número foi reaproveitado no M3 e o tema passou a D-07 (ver `m0-diagnostico.md`).
 
