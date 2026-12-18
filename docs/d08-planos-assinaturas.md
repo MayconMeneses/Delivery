@@ -1,6 +1,13 @@
 # D-08: planos, assinaturas e cobrança do SaaS (dossiê para decisão)
 
 **Situação:** aberto em 2026-12-16. Nada implementado. Nenhuma conta foi criada em provedor de cobrança.
+
+## Decisão do dono (2026-12-18)
+1. **Um plano só no piloto**, medindo pedidos por mês e entregadores ativos; faixas depois, com dados. Preço definido pelo dono, guardado com vigência.
+2. **Inadimplência:** depois da carência, bloqueia só **criar pedido novo**; o que está em andamento termina, consulta e exportação continuam; volta assim que o pagamento é registrado, sem perder dados.
+3. **Teste grátis de 30 dias; carência de 7 dias** com aviso no painel.
+4. **Cobrança manual fora do sistema** no piloto: o sistema registra "pago até DD/MM" com autor e comprovante. Nenhuma conta em provedor.
+5. **Limite estourado no mês:** não se aplica enquanto houver um plano só (sem limites); decidir junto com as faixas.
 **Numeração:** no diagnóstico do M0 este tema era a "D-06"; o número foi reaproveitado no M3 e o tema passou a D-08.
 
 ## O que a diretriz já fixa (não depende de decisão)
