@@ -81,5 +81,5 @@ O sistema **registra e confere** dinheiro; não guarda nem processa (§2).
 - Navegador, com a API **simulada na página** (a senha de teste não é lida pelo assistente): tela no computador e em 375 px sem rolagem lateral; entrega de dinheiro diferente sem observação é barrada sem enviar nada e, com observação, envia `{amount_cents: 8000, note}`; estorno sem motivo barrado, com motivo envia `{reason}`; lançamento estornado aparece riscado e sem botão.
 
 ### Não verificado (NOT_RUN)
-- Telas com login real (dono, gerente e auditor) contra a API de verdade.
+- Telas com login de gerente e auditor (o dono conferiu a tela Financeiro com login real em 2026-12-18: tudo certo).
 - Visão do auditor sem botões de ação (o código esconde pelo `finance.manage`; não conferido na tela).
