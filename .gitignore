@@ -26,3 +26,5 @@ Thumbs.db
 # credenciais locais de demonstração
 *.local.env
 
+# anotações locais do ambiente (fora do Git)
+*.local.md
