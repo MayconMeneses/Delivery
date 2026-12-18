@@ -8,7 +8,7 @@
 3. **Taxa de entrega do cliente:** continua digitada no pedido, com sugestão por tabela de bairros.
 4. **Fora da primeira versão:** taxa da maquininha e do Pix, emissão fiscal, integração com maquininha ou banco e conciliação com extrato.
 5. **Fechamento:** caixa do entregador + resumo do dia (já feitos nas partes 3b e 3c, ver `m4-parte3-financeiro.md`).
-6. **Implementado em 2026-12-18** (parte 4 de `m4-parte3-financeiro.md`). Regras provisórias, não decididas pelo dono: (a) a diária conta o dia com ao menos uma entrega concluída; (b) viagem cujo pagamento foi estornado não pode ser paga de novo.
+6. **Implementado em 2026-12-18** (parte 4 de `m4-parte3-financeiro.md`). Regra provisória, não decidida pelo dono: a diária conta o dia com ao menos uma entrega concluída. Decidido pelo dono no mesmo dia: viagem com pagamento estornado pode ser paga de novo (nunca dois pagamentos ativos).
 **Depende de:** D-04 (perfil do primeiro estabelecimento: ramo, volume, número de entregadores e como eles são pagos hoje).
 **Numeração:** no diagnóstico do M0 este tema era a "D-05"; o número foi reaproveitado no M3 e o tema passou a D-07.
 
