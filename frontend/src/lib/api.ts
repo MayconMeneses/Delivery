@@ -3,6 +3,8 @@
 // - todo método que altera estado leva X-CSRF-Protection: 1;
 // - comandos levam Idempotency-Key; repetir a MESMA intenção deve reutilizar a MESMA chave.
 
+import type { Payment } from './payment'
+
 export type Role = 'owner' | 'manager' | 'dispatcher' | 'attendant' | 'courier' | 'auditor'
 
 export interface Me {
@@ -128,6 +130,19 @@ export interface CourierCash {
   handed_cents: number
   in_hand_cents: number
   last_handover_at: string | null
+}
+export interface PaymentEntry {
+  id: string; order_id: string; delivery_id?: string; courier_id?: string
+  kind: 'receipt' | 'reversal'; method: 'cash' | 'card' | 'pix'; amount_cents: number; tendered_cents?: number
+  reverses_id?: string; reversed_by?: string; reason?: string; recorded_by: string; recorded_at: string; device_at?: string
+}
+export interface OrderPayments { entries: PaymentEntry[]; received_cents: number }
+export interface Divergence {
+  order_id: string; customer_name: string; kind: string; total_cents: number; received_cents: number; courier_name: string | null
+}
+export interface DailyReport {
+  date: string; timezone: string; by_method: { cash: number; card: number; pix: number }
+  receipts_cents: number; reversals_cents: number; net_cents: number; handed_cents: number; divergences: Divergence[]
 }
 export interface CashHandover {
   id: string; courier_id: string; amount_cents: number; expected_cents: number; note?: string; received_by: string; received_at: string
@@ -286,6 +301,15 @@ export const api = {
     request<Courier>('POST', `/api/v1/couriers/${enc(id)}/status`, { status }, key),
   tasks: () => request<CourierTask[]>('GET', '/api/v1/courier/tasks'),
   myCash: () => request<CourierCash>('GET', '/api/v1/courier/cash'),
+  orderPayments: (orderId: string) => request<OrderPayments>('GET', `/api/v1/orders/${enc(orderId)}/payments`),
+  recordPayment: (orderId: string, p: Payment, key: string) =>
+    request<PaymentEntry>('POST', `/api/v1/orders/${enc(orderId)}/payments`, p, key),
+  reversePayment: (entryId: string, reason: string, key: string) =>
+    request<PaymentEntry>('POST', `/api/v1/payments/${enc(entryId)}/reverse`, { reason }, key),
+  daily: (date?: string) => request<DailyReport>('GET', '/api/v1/finance/daily' + (date ? `?date=${enc(date)}` : '')),
+  cashAll: () => request<CourierCash[]>('GET', '/api/v1/finance/cash'),
+  recordHandover: (courierId: string, amountCents: number, note: string, key: string) =>
+    request<CashHandover>('POST', `/api/v1/couriers/${enc(courierId)}/cash-handovers`, { amount_cents: amountCents, note }, key),
   routeNotice: () => request<{ pending: RouteNotice | null }>('GET', '/api/v1/courier/route-notice'),
   acknowledgeRoute: (id: string, key: string) =>
     request<{ route_id: string; revision: number; acknowledged_at: string }>('POST', `/api/v1/courier/routes/${enc(id)}/acknowledge`, undefined, key),

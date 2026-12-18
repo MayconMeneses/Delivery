@@ -779,6 +779,24 @@ paths:
             application/json:
               schema: { type: array, items: { $ref: "#/components/schemas/CourierCash" } }
         "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/finance/daily:
+    get:
+      tags: [finance]
+      summary: Fechamento do dia (finance.read)
+      description: Dia no fuso do estabelecimento, pela hora em que o servidor gravou (nunca a do aparelho).
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: AAAA-MM-DD; sem ela, hoje
+          schema: { type: string, format: date }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Totais do dia e pedidos para conferir
+          content: { application/json: { schema: { $ref: "#/components/schemas/DailyReport" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
   /api/v1/couriers/{id}/cash:
     get:
       tags: [finance]
@@ -1349,6 +1367,38 @@ components:
         recorded_by: { type: string, format: uuid }
         recorded_at: { type: string, format: date-time }
         device_at: { type: string, format: date-time }
+    DailyReport:
+      type: object
+      additionalProperties: false
+      required: [date, timezone, by_method, receipts_cents, reversals_cents, net_cents, handed_cents, divergences]
+      properties:
+        date: { type: string, format: date }
+        timezone: { type: string }
+        by_method:
+          type: object
+          additionalProperties: false
+          required: [cash, card, pix]
+          properties:
+            cash: { type: integer }
+            card: { type: integer }
+            pix: { type: integer }
+        receipts_cents: { type: integer }
+        reversals_cents: { type: integer, description: Soma dos estornos (negativa) }
+        net_cents: { type: integer }
+        handed_cents: { type: integer, description: Dinheiro entregue pelos entregadores no dia }
+        divergences:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [order_id, customer_name, kind, total_cents, received_cents, courier_name]
+            properties:
+              order_id: { type: string, format: uuid }
+              customer_name: { type: string }
+              kind: { type: string, enum: [cancelled_with_receipt, failed_with_receipt, received_on_paid, delivered_without_receipt, amount_mismatch] }
+              total_cents: { type: integer }
+              received_cents: { type: integer }
+              courier_name: { type: [string, "null"] }
     CourierCash:
       type: object
       additionalProperties: false

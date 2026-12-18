@@ -62,7 +62,24 @@ O sistema **registra e confere** dinheiro; não guarda nem processa (§2).
 - `TestHTTPCashHandover` (cada um vê só o próprio dinheiro, Pix fora, estorno sai do caixa, diferença com observação, dois gerentes ao mesmo tempo, permissões, outro estabelecimento, sem UPDATE). App: checagem de tipos ok.
 - Mutações pegas: caixa sem filtro de entregador; Pix contado no caixa; caixa do entregador lido sem o usuário logado.
 - Não pega pelo teste, por ter segunda proteção: tirar a exigência de observação no código (o banco recusa).
-- **Inconclusivo:** a mutação "sem trava do entregador" rodou só o subteste de concorrência, que depende do saldo deixado pelos anteriores. O resultado "pegou" é falso e precisa ser refeito com o teste inteiro.
+- Mutação "sem trava do entregador": refeita na parte 3c (resultado lá).
+- Migration 00013 aplicada no banco de desenvolvimento junto com a parte 3c.
+
+## Parte 3c: fechamento do dia e telas do painel (2026-12-18)
+- `GET /api/v1/finance/daily?date=AAAA-MM-DD` (`finance.read`; sem data = hoje). O dia é o do fuso do estabelecimento (`tenants.timezone`) e conta pela hora em que o servidor gravou (`recorded_at`), nunca a do aparelho, que pode estar errada ou ter ficado sem rede.
+- Totais: por forma (dinheiro, cartão, Pix, já com estornos), recebimentos, estornos, líquido e dinheiro entregue pelos entregadores no dia.
+- Para conferir (um tipo por pedido, nesta prioridade): cancelado com recebimento; insucesso com recebimento; recebido em pedido já pago; entregue sem recebimento; valor recebido diferente do total (só entregues: Pix parcial de pedido em aberto não conta). Entram os pedidos com entrega encerrada, cancelamento ou lançamento no dia; o recebido é a soma de todos os lançamentos do pedido.
+- Painel: nova tela **Financeiro** (`/financeiro`, dono, gerente e auditor; link no topo) com o fechamento do dia, a lista para conferir (com os pagamentos de cada pedido) e o dinheiro com cada entregador (registrar entrega de dinheiro; observação obrigatória se o valor for diferente). No cartão do pedido, botão **Pagamentos**: lançamentos, recebimento pela loja e estorno com motivo. Quem não tem `finance.manage` (auditor) só vê.
+
+### Verificado
+- `TestHTTPDailyReport`: totais por forma; as cinco divergências e os dois casos que não podem aparecer (pago certo; Pix parcial em aberto); lançamento gravado às 23:30 de São Paulo (02:30 UTC do dia seguinte), com o aparelho dizendo outro dia, cai no dia certo; dinheiro entregue no dia; data inválida 422; despachante 403; auditor 200; outro estabelecimento não vê nada.
+- App: `finance.test.ts` (observação na entrega de dinheiro, motivo do estorno, rótulos, data); tipos ok.
+- Suítes completas: backend todo PASS (gofmt e vet limpos); app 106/106, com os testes contra a API real; build ok.
+- Mutações pegas: dia pela hora do aparelho; dia em UTC em vez do fuso da loja; "entregue sem recebimento" removido; Pix parcial de pedido em aberto contado como divergência; "cancelado com recebimento" removido; no app, entrega de dinheiro diferente sem observação e estorno sem motivo.
+- **Trava do entregador (parte 3b):** tirar o `FOR UPDATE` **não** era pego pelo teste dos dois gerentes ao mesmo tempo (3 de 3 passaram), porque os dois pedidos HTTP não chegam a colidir. Novo teste `TestCashHandoverLocksCourier` segura a primeira transação aberta e exige que a segunda espere e depois veja o saldo zerado: sem a trava falha 3 de 3; com ela passa 3 de 3. O teste antigo ficou, mas não prova a trava.
+- Uma rodada de mutações foi descartada: o computador reiniciou no meio, o banco ficou fora e todos os "pegou" vieram da falta de banco. Refeitas com o banco de pé, exigindo a linha do teste que falhou.
+- Navegador, com a API **simulada na página** (a senha de teste não é lida pelo assistente): tela no computador e em 375 px sem rolagem lateral; entrega de dinheiro diferente sem observação é barrada sem enviar nada e, com observação, envia `{amount_cents: 8000, note}`; estorno sem motivo barrado, com motivo envia `{reason}`; lançamento estornado aparece riscado e sem botão.
 
 ### Não verificado (NOT_RUN)
-- Suíte completa depois da 3b; tela do caixa no navegador; migration 00013 no banco de desenvolvimento.
+- Telas com login real (dono, gerente e auditor) contra a API de verdade.
+- Visão do auditor sem botões de ação (o código esconde pelo `finance.manage`; não conferido na tela).

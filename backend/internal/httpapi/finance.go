@@ -117,6 +117,16 @@ func (s *server) cashRoutes(mux *http.ServeMux) {
 				return finance.RecordHandover(ctx, tx, p.UserID, r.PathValue("id"), in.AmountCents, in.Note)
 			})
 	})
+	s.handle(mux, "GET", "/api/v1/finance/daily", func(w http.ResponseWriter, r *http.Request) {
+		date, err := finance.ParseDate(r.URL.Query().Get("date"))
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		s.query(w, r, one(access.FinanceRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return finance.DailyReport(ctx, tx, date)
+		})
+	})
 	// Entregador: só o próprio caixa (o usuário logado define qual).
 	s.handle(mux, "GET", "/api/v1/courier/cash", func(w http.ResponseWriter, r *http.Request) {
 		s.query(w, r, one(access.DeliveriesCourierOps), func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error) {

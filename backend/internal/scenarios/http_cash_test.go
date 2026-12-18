@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -183,4 +184,46 @@ func TestHTTPCashHandover(t *testing.T) {
 			t.Fatal("UPDATE em cash_handovers passou")
 		}
 	})
+}
+
+// A trava do entregador, sem depender de dois pedidos HTTP colidirem por acaso: a primeira
+// transação registra e fica aberta; a segunda tem de esperar e, depois, ver o saldo já zerado.
+// Sem a trava, a segunda lê o mesmo saldo e registra o mesmo dinheiro de novo.
+func TestCashHandoverLocksCourier(t *testing.T) {
+	f := newFixture(t, "cash-lock")
+	deliveredWith(t, f, f.courierA.ID, f.courierUA, &finance.Payment{Method: "cash", AmountCents: 1500})
+	second := make(chan error, 1)
+	err := in(t, f.dispatcher, func(ctx context.Context, tx pgx.Tx) error {
+		if _, err := finance.RecordHandover(ctx, tx, f.ownerID, f.courierA.ID, 1500, ""); err != nil {
+			return err
+		}
+		go func() {
+			second <- in(t, f.dispatcher, func(ctx context.Context, tx pgx.Tx) error {
+				_, err := finance.RecordHandover(ctx, tx, f.ownerID, f.courierA.ID, 1500, "")
+				return err
+			})
+		}()
+		select {
+		case err := <-second:
+			t.Errorf("a segunda transação não esperou a primeira (erro: %v)", err)
+			second <- err
+		case <-time.After(500 * time.Millisecond):
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-second; err == nil {
+		t.Fatal("o mesmo dinheiro foi registrado duas vezes")
+	}
+	var inHand int64
+	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+		c, err := finance.Cash(ctx, tx, f.courierA.ID)
+		inHand = c.InHandCents
+		return err
+	})
+	if inHand != 0 {
+		t.Fatalf("saldo depois de uma entrega só: %d", inHand)
+	}
 }
