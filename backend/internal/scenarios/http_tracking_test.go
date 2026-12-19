@@ -184,6 +184,11 @@ func TestHTTPCourierTracking(t *testing.T) {
 			t.Fatal("outro estabelecimento vê o entregador")
 		}
 
+		// Coleta há 10 min: o ponto envelhecido continua sendo desta viagem.
+		must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE app.deliveries SET picked_up_at = now() - interval '10 minutes' WHERE courier_id = $1 AND status = 'in_transit'`, f.courierA.ID)
+			return err
+		})
 		agePositions(t, f.tenantID, f.courierA.ID, "3 minutes")
 		a = find(liveOf(dispatcher), f.courierA.ID)
 		if a == nil || a.Fresh || a.AgeSeconds == nil || *a.AgeSeconds < 180 {
@@ -244,6 +249,13 @@ func TestHTTPCourierTracking(t *testing.T) {
 			t.Fatal("A continua no mapa depois de concluir")
 		}
 		expect(t, courierA.do("POST", pos, point, "", nil), 409, "posição depois da última conclusão")
+
+		// Nova viagem: até chegar o primeiro ponto dela, o mapa não mostra o ponto da anterior.
+		onTheWay(t, f)
+		a := find(liveOf(dispatcher), f.courierA.ID)
+		if a == nil || a.Lat != nil || a.ReceivedAt != nil {
+			t.Fatalf("nova viagem mostra posição da anterior: %+v", a)
+		}
 	})
 }
 
