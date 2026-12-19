@@ -13,11 +13,12 @@ export const unallocatedReason: Record<string, string> = {
   not_calculated: 'o cálculo não terminou',
 }
 
-/** De onde parte a rota de quem já está na rua. Sem GPS, é sempre uma estimativa. */
+/** De onde parte a rota de quem já está na rua: posição real recente (D-09) ou estimativa. */
 export const startLabel: Record<string, string> = {
   origin: 'Já na rua. Horários contados a partir do estabelecimento (estimado).',
   in_execution: 'Já na rua. Horários contados a partir da entrega a caminho (estimado).',
   last_delivered: 'Já na rua. Horários contados a partir da última entrega concluída (estimado).',
+  live: 'Já na rua. Horários contados a partir da posição enviada pelo celular há menos de 2 min.',
 }
 
 /** Resumo do que a proposta muda na rota de um entregador. Ganho só quando é comparável. */

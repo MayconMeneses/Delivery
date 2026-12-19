@@ -26,6 +26,12 @@ describe('rotas', () => {
     }
   })
 
+  it('partida pela posição real diz de quando é, e não que é estimada', () => {
+    const k: NonNullable<RoutePlan['routes'][number]['start']> = 'live'
+    expect(startLabel[k]).toMatch(/celular há menos de 2 min/)
+    expect(startLabel[k]).not.toMatch(/estimado/)
+  })
+
   it('distância em metros e quilômetros', () => {
     expect(formatDistance(0)).toBe('0 m')
     expect(formatDistance(999)).toBe('999 m')

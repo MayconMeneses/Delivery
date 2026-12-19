@@ -90,6 +90,8 @@ func main() {
 		OpenAPI:        api.OpenAPI,
 		Logger:         log,
 		Live:           hub,
+		// Rastreamento do entregador (D-09): só com DELIVERY_TRACKING_ENABLED=1.
+		Tracking: os.Getenv("DELIVERY_TRACKING_ENABLED") == "1",
 	})
 	srv := &http.Server{
 		Addr: addr, Handler: h,

@@ -23,6 +23,7 @@ tags:
   - name: deliveries
   - name: routes
   - name: finance
+  - name: tracking
   - name: system
 
 paths:
@@ -106,6 +107,122 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Sessão revogada }
         "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/courier/tracking:
+    get:
+      tags: [tracking]
+      summary: Se o rastreamento está ligado neste servidor e o intervalo de envio (entregador)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Configuração
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, send_every_seconds, send_every_meters, retention_days]
+                properties:
+                  enabled: { type: boolean }
+                  send_every_seconds: { type: integer }
+                  send_every_meters: { type: integer }
+                  retention_days: { type: integer }
+        "403": { $ref: "#/components/responses/Problem" }
+  /api/v1/courier/positions:
+    post:
+      tags: [tracking]
+      summary: Envia a posição do entregador logado (só com entrega a caminho; 409 fora disso; 404 se o rastreamento estiver desligado)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [lat, lng, accuracy_m]
+              properties:
+                lat: { type: number, minimum: -90, maximum: 90 }
+                lng: { type: number, minimum: -180, maximum: 180 }
+                accuracy_m: { type: number, exclusiveMinimum: 0, maximum: 5000 }
+                device_at: { type: string, format: date-time }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Recebida (stored false = ignorada por chegar cedo demais depois da anterior)
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [stored]
+                properties:
+                  stored: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+    get:
+      tags: [tracking]
+      summary: Trajeto do próprio entregador num dia (fuso da loja); guardado por 30 dias
+      parameters:
+        - { name: date, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Pontos do dia
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [date, timezone, retention_days, points]
+                properties:
+                  date: { type: string, format: date }
+                  timezone: { type: string }
+                  retention_days: { type: integer }
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [lat, lng, accuracy_m, received_at, device_at]
+                      properties:
+                        lat: { type: number }
+                        lng: { type: number }
+                        accuracy_m: { type: number }
+                        received_at: { type: string, format: date-time }
+                        device_at: { type: [string, "null"], format: date-time }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+  /api/v1/couriers/live:
+    get:
+      tags: [tracking]
+      summary: Última posição de quem está com entrega a caminho agora (location.read; 404 se o rastreamento estiver desligado)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Um item por entregador a caminho; posição nula se ainda não chegou nenhuma
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [courier_id, name, in_transit, lat, lng, accuracy_m, received_at, age_seconds, fresh]
+                  properties:
+                    courier_id: { type: string, format: uuid }
+                    name: { type: string }
+                    in_transit: { type: integer }
+                    lat: { type: [number, "null"] }
+                    lng: { type: [number, "null"] }
+                    accuracy_m: { type: [number, "null"] }
+                    received_at: { type: [string, "null"], format: date-time }
+                    age_seconds: { type: [integer, "null"] }
+                    fresh: { type: boolean }
+        "403": { $ref: "#/components/responses/Problem" }
+        "404": { $ref: "#/components/responses/Problem" }
   /api/v1/subscription:
     get:
       tags: [auth]
@@ -1685,7 +1802,7 @@ components:
               courier_id: { type: string, format: uuid }
               distance_m: { type: integer, description: Metros }
               duration_s: { type: integer, description: Segundos }
-              start: { type: string, enum: [origin, in_execution, last_delivered], description: "Só para quem já está na rua: de onde a rota parte (posição estimada, sem GPS)" }
+              start: { type: string, enum: [origin, in_execution, last_delivered, live], description: "Só para quem já está na rua: de onde a rota parte (live = posição real recebida há menos de 2 min; as outras são estimadas)" }
               frozen:
                 type: array
                 description: Entregas a caminho (paradas em execução), mantidas à frente da rota e fora do cálculo

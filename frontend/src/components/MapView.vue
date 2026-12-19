@@ -9,7 +9,8 @@ import { MAP_ATTRIBUTION, MAP_MAX_ZOOM, mapKey, tileUrl, type MapView } from '..
 export interface MapPoint {
   lat: number
   lng: number
-  kind: 'current' | 'observed' | 'picked'
+  /** courier: entregador com posição recente; stale: posição velha (esmaecida). */
+  kind: 'current' | 'observed' | 'picked' | 'courier' | 'stale'
   label: string
   /** Raio de incerteza do GPS, em metros (desenhado como círculo). */
   accuracyM?: number
@@ -26,7 +27,9 @@ let map: LeafletMap | null = null
 let layer: LayerGroup | null = null
 let L: typeof import('leaflet') | null = null
 
-const colors: Record<MapPoint['kind'], string> = { current: '#1d4ed8', observed: '#c2410c', picked: '#15803d' }
+const colors: Record<MapPoint['kind'], string> = {
+  current: '#1d4ed8', observed: '#c2410c', picked: '#15803d', courier: '#7c3aed', stale: '#9ca3af',
+}
 
 function draw() {
   if (!L || !map || !layer) return
@@ -36,7 +39,7 @@ function draw() {
       L.circle([p.lat, p.lng], { radius: p.accuracyM, color: colors[p.kind], weight: 1, fillOpacity: 0.08 }).addTo(layer)
     }
     const m: CircleMarker = L.circleMarker([p.lat, p.lng], {
-      radius: 8, color: '#ffffff', weight: 2, fillColor: colors[p.kind], fillOpacity: 1,
+      radius: 8, color: '#ffffff', weight: 2, fillColor: colors[p.kind], fillOpacity: p.kind === 'stale' ? 0.55 : 1,
     })
     m.bindTooltip(p.label).addTo(layer)
   }

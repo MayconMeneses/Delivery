@@ -114,6 +114,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	s.financeRoutes(mux)
 	s.cashRoutes(mux)
 	s.payRoutes(mux)
+	s.trackingRoutes(mux)
 }
 
 func (s *server) health(w http.ResponseWriter, r *http.Request) {

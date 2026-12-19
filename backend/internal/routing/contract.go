@@ -67,11 +67,12 @@ type Held struct {
 	Version    int32  `json:"version"`
 }
 
-// De onde a rota de quem já está na rua começa. Sem GPS (M4), a posição é estimada.
+// De onde a rota de quem já está na rua começa: posição real (D-09) ou estimada.
 const (
 	StartOrigin        = "origin"         // ainda no estabelecimento
 	StartInExecution   = "in_execution"   // indo para a entrega congelada
 	StartLastDelivered = "last_delivered" // na última entrega concluída
+	StartLive          = "live"           // posição real enviada pelo celular há menos de 2 min (D-09)
 )
 
 type Courier struct {
