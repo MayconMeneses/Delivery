@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ageText, distanceM, MAX_FIX_AGE_MS, shouldSend, startTracker, type Fix, type TrackerState } from './tracking'
+import { ageText, distanceM, MAX_FIX_AGE_MS, shouldSend, shouldTrack, startTracker, type Fix, type TrackerState } from './tracking'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const at = (lat: number, lng: number, atMs: number): Fix => ({ lat, lng, accuracy_m: 10, atMs })
@@ -19,6 +19,15 @@ function fakeGeo() {
 }
 
 describe('posição do entregador', () => {
+  it('GPS só com rastreamento ligado e entrega a caminho', () => {
+    const on = { enabled: true, send_every_seconds: 30, send_every_meters: 100, retention_days: 30 }
+    expect(shouldTrack(on, ['picked_up', 'in_transit'])).toBe(true)
+    expect(shouldTrack({ ...on, enabled: false }, ['in_transit'])).toBe(false)
+    expect(shouldTrack(null, ['in_transit'])).toBe(false)
+    expect(shouldTrack(on, ['picked_up', 'assigned'])).toBe(false)
+    expect(shouldTrack(on, [])).toBe(false)
+  })
+
   it('distância em metros', () => {
     expect(distanceM({ lat: -4.41, lng: -40.9 }, { lat: -4.41, lng: -40.9 })).toBe(0)
     const d = distanceM({ lat: -4.41, lng: -40.9 }, { lat: -4.409, lng: -40.9 }) // 0,001° ≈ 111 m

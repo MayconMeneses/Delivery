@@ -96,18 +96,21 @@ type Live struct {
 }
 
 // LiveAll lista quem está a caminho agora. Quem não está a caminho não aparece, mesmo que
-// tenha posição antiga guardada.
+// tenha posição antiga guardada. A posição mostrada é só desta viagem (recebida depois da
+// primeira coleta do que ele leva agora): a de uma viagem anterior nunca aparece como dele agora.
 func LiveAll(ctx context.Context, tx pgx.Tx) ([]Live, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT c.id::text, c.name, t.n,
 		       public.ST_Y(p.location::public.geometry), public.ST_X(p.location::public.geometry),
 		       p.accuracy_m, p.received_at, extract(epoch FROM now() - p.received_at)::bigint,
 		       coalesce(p.received_at > now() - make_interval(secs => $1), false)
-		  FROM (SELECT courier_id, count(*)::int AS n FROM app.deliveries WHERE status = 'in_transit' GROUP BY courier_id) t
+		  FROM (SELECT courier_id, count(*) FILTER (WHERE status = 'in_transit')::int AS n, min(picked_up_at) AS loaded_at
+		          FROM app.deliveries WHERE status IN ('picked_up', 'in_transit') GROUP BY courier_id) t
 		  JOIN app.couriers c ON c.id = t.courier_id
 		  LEFT JOIN LATERAL (
 		    SELECT location, accuracy_m::float8 AS accuracy_m, received_at FROM app.courier_positions
-		     WHERE courier_id = c.id ORDER BY received_at DESC LIMIT 1) p ON true
+		     WHERE courier_id = c.id AND received_at >= t.loaded_at ORDER BY received_at DESC LIMIT 1) p ON true
+		 WHERE t.n > 0
 		 ORDER BY c.name, c.id`, FreshFor.Seconds())
 	if err != nil {
 		return nil, apperr.FromDB(err)

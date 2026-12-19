@@ -28,6 +28,11 @@ export interface Trail { date: string; timezone: string; retention_days: number;
 
 export interface Fix { lat: number; lng: number; accuracy_m: number; atMs: number }
 
+/** O GPS só liga com o rastreamento ligado no servidor E alguma entrega a caminho. */
+export function shouldTrack(cfg: TrackingConfig | null, deliveryStatuses: string[]): boolean {
+  return cfg?.enabled === true && deliveryStatuses.includes('in_transit')
+}
+
 /** Distância em metros entre dois pontos (fórmula de haversine). */
 export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const r = 6371000

@@ -12,7 +12,7 @@ import { withIntent } from '../lib/intent'
 import { formatCents, shortId, timeHM } from '../lib/format'
 import { methodLabel } from '../lib/payment'
 import { courierStatus, label } from '../lib/labels'
-import { startTracker, type TrackerState, type TrackingConfig } from '../lib/tracking'
+import { shouldTrack, startTracker, type TrackerState, type TrackingConfig } from '../lib/tracking'
 
 const tasks = ref<CourierTask[]>([])
 const courier = ref<Courier | null>(null)
@@ -112,15 +112,16 @@ function stopTracking() {
   stopTracker = null
   trackState.value = null
 }
-watch([() => tracking.value?.enabled === true, onTheWay], ([enabled, going]) => {
-  if (enabled && going && !stopTracker) {
+const tracks = computed(() => shouldTrack(tracking.value, tasks.value.map((t) => t.delivery.status)))
+watch(tracks, (on) => {
+  if (on && !stopTracker) {
     const cfg = tracking.value!
     stopTracker = startTracker({
       everyS: cfg.send_every_seconds, everyM: cfg.send_every_meters,
       send: (f) => api.sendPosition({ lat: f.lat, lng: f.lng, accuracy_m: f.accuracy_m, device_at: new Date(f.atMs).toISOString() }),
       onState: (st) => { trackState.value = st },
     })
-  } else if (!(enabled && going)) {
+  } else if (!on) {
     stopTracking()
   }
 })
