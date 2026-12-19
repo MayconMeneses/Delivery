@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api'
 import { label, roleLabel } from '../lib/labels'
 import { discardAll, unsent } from '../lib/courierQueue'
 import { can, forgetSession, me } from '../lib/session'
+import SubscriptionBanner from './SubscriptionBanner.vue'
 
 defineProps<{ title: string }>()
 const router = useRouter()
@@ -39,6 +40,7 @@ async function logout() {
     </nav>
     <button class="btn-link" type="button" @click="logout">Sair</button>
   </header>
+  <SubscriptionBanner />
 </template>
 
 <style scoped>

@@ -19,6 +19,8 @@ var (
 	ErrUnauthenticated = errors.New("não autenticado")
 	// ErrRateLimited: excesso de tentativas; use RateLimitError para obter o tempo de espera.
 	ErrRateLimited = errors.New("muitas tentativas")
+	// ErrSubscriptionBlocked: assinatura vencida além da carência (D-08); só pedido novo é barrado.
+	ErrSubscriptionBlocked = errors.New("assinatura vencida")
 )
 
 // RateLimitError informa quanto tempo falta para nova tentativa.
@@ -53,6 +55,8 @@ func FromDB(err error) error {
 			return fmt.Errorf("%w: %s", ErrInvalid, pg.Message)
 		case "40P01", "40001": // deadlock ou falha de serialização: proteção extra; a ordem de travas deve evitá-los
 			return fmt.Errorf("%w: operação concorrente, tente novamente (%s)", ErrConflict, pg.Code)
+		case "DL402": // gatilho de assinatura (migração 00016)
+			return fmt.Errorf("%w: %s", ErrSubscriptionBlocked, pg.Message)
 		case "42501": // RLS WITH CHECK ou falta de privilégio
 			return fmt.Errorf("%w: %s", ErrForbidden, pg.Message)
 		}

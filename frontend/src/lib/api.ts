@@ -4,6 +4,7 @@
 // - comandos levam Idempotency-Key; repetir a MESMA intenção deve reutilizar a MESMA chave.
 
 import type { Payment } from './payment'
+import type { Subscription } from './subscription'
 
 export type Role = 'owner' | 'manager' | 'dispatcher' | 'attendant' | 'courier' | 'auditor'
 
@@ -328,6 +329,7 @@ export const api = {
     request<unknown>('POST', `/api/v1/deliveries/${enc(deliveryId)}/trip-pay`, { amount_cents: amountCents, reason }, key),
   reverseTripPay: (adjustmentId: string, reason: string, key: string) =>
     request<unknown>('POST', `/api/v1/courier-pay-adjustments/${enc(adjustmentId)}/reverse`, { reason }, key),
+  subscription: () => request<Subscription>('GET', '/api/v1/subscription'),
   cashAll: () => request<CourierCash[]>('GET', '/api/v1/finance/cash'),
   recordHandover: (courierId: string, amountCents: number, note: string, key: string) =>
     request<CashHandover>('POST', `/api/v1/couriers/${enc(courierId)}/cash-handovers`, { amount_cents: amountCents, note }, key),

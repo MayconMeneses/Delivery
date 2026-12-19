@@ -106,6 +106,29 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Sessão revogada }
         "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/subscription:
+    get:
+      tags: [auth]
+      summary: Situação da assinatura do estabelecimento (só leitura; o pagamento é registrado pelo operador da plataforma)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Situação calculada na hora, no fuso do estabelecimento
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status, paid, covered_until, grace_until, today, days_left, price_cents]
+                properties:
+                  status: { type: string, enum: [trial, active, grace, blocked] }
+                  paid: { type: boolean }
+                  covered_until: { type: string, format: date }
+                  grace_until: { type: string, format: date }
+                  today: { type: string, format: date }
+                  days_left: { type: integer }
+                  price_cents: { type: [integer, "null"] }
+        "403": { $ref: "#/components/responses/Problem" }
   /api/v1/me:
     get:
       tags: [auth]
@@ -346,6 +369,7 @@ paths:
         "201":
           description: Criado
           content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } }
+        "402": { $ref: "#/components/responses/Problem" } # assinatura vencida além da carência (code subscription_blocked)
         "404": { $ref: "#/components/responses/Problem" }
         "422": { $ref: "#/components/responses/Problem" }
   /api/v1/orders/{id}:
@@ -1162,7 +1186,7 @@ components:
         code:
           type: string
           enum: [unauthenticated, forbidden, not_found, conflict, invalid, idempotency_mismatch,
-                 idempotency_key_required, rate_limited, csrf, unavailable, internal]
+                 idempotency_key_required, rate_limited, csrf, unavailable, internal, subscription_blocked]
         detail: { type: string }
     Role:
       type: string
