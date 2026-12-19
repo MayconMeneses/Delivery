@@ -11,6 +11,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -120,8 +121,30 @@ func (s *server) middleware(next http.Handler) http.Handler {
 				return
 			}
 		}
+		if hasNUL(r) {
+			problem(sw, http.StatusUnprocessableEntity, "invalid", "caractere nulo não é aceito")
+			return
+		}
 		next.ServeHTTP(sw, r)
 	})
+}
+
+// hasNUL: o banco não guarda o caractere nulo em texto; sem esta recusa ele virava erro 500.
+func hasNUL(r *http.Request) bool {
+	if strings.ContainsRune(r.URL.Path, 0) {
+		return true
+	}
+	for k, vs := range r.URL.Query() {
+		if strings.ContainsRune(k, 0) {
+			return true
+		}
+		for _, v := range vs {
+			if strings.ContainsRune(v, 0) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func safeMethod(m string) bool {
@@ -174,7 +197,15 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 
 // decode lê um único objeto JSON, recusando campos desconhecidos e corpo grande.
 func decode(w http.ResponseWriter, r *http.Request, v any) error {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		return apperr.New(apperr.ErrInvalid, "JSON inválido: %v", err)
+	}
+	// "\u0000" vira o caractere nulo, que o banco recusa em texto (seria erro 500).
+	if bytes.Contains(body, []byte(`\u0000`)) {
+		return apperr.New(apperr.ErrInvalid, "caractere nulo não é aceito")
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
 		return apperr.New(apperr.ErrInvalid, "JSON inválido: %v", err)
