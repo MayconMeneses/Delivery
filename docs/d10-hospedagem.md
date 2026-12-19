@@ -1,6 +1,6 @@
 # D-10 — Hospedagem e orçamento mensal
 
-Aberta em 2026-12-19 (M5). Precisa ser decidida antes da homologação final (M0) porque define: onde fica o backup, a criptografia, o RPO real e o hardware em que a carga é medida.
+Aberta em 2026-12-19 (M5). **Situação:** o dono decidiu deixar para depois (2026-12-19); RPO 15 min / RTO 4 h aprovados. Precisa ser decidida antes da homologação final (M0) porque define: onde fica o backup, a criptografia, o RPO real e o hardware em que a carga é medida.
 
 ## O que precisa rodar
 API Go, banco PostgreSQL + PostGIS, serviço de rotas em Python (solver) e OSRM com o mapa de Croatá. Hoje tudo roda em Docker numa máquina virtual de 3,75 GB nesta máquina, com folga. Para o piloto: **4 GB de RAM e 2 a 4 vCPU** bastam (a confirmar no teste de carga).

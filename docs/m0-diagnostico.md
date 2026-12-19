@@ -79,7 +79,7 @@ Nenhuma das decisões pendentes impede o M1; elas bloqueiam marcos posteriores.
 Essas metas são **propostas** e precisam de aprovação do dono:
 - API do painel: p95 < 300 ms para leituras e < 500 ms para comandos, com o volume da H-06, em ambiente de homologação.
 - Disponibilidade do piloto: sem SLA formal. No H1: 99,5% mensal (proposta).
-- RPO 15 min / RTO 4 h no H1 (proposta, a medir em teste de restauração no M5).
+- RPO 15 min / RTO 4 h no H1 (aprovados pelo dono em 2026-12-19; ver `m5-homologacao.md`).
 
 ## 5. Primeiro incremento — M1 (fundação e fluxo piloto)
 

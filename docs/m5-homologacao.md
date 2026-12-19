@@ -60,7 +60,13 @@ Resultado nesta máquina (banco de desenvolvimento, 21 MB, 5.071 linhas, cópia 
 - cópia sem criptografia e sem controle de acesso próprio;
 - metas RPO 15 min / RTO 4 h ainda são **propostas** (M0), não aprovadas pelo dono.
 
-## Decisões do dono necessárias para seguir
+## Decisões do dono (2026-12-19)
+1. **D-10 (hospedagem):** decidir depois. O M5 segue no que dá para provar nesta máquina; backup de produção, criptografia e RPO real continuam **BLOCKED** até a decisão (dossiê em `docs/d10-hospedagem.md`).
+2. **RPO 15 min / RTO 4 h:** aprovados (deixam de ser proposta). Para o RPO de 15 min será preciso cópia contínua do banco (WAL), o que depende da D-10.
+3. **Meta de carga do piloto:** até 5 estabelecimentos, 60 pedidos por hora no pico e 15 entregadores na rua ao mesmo tempo, testado com folga de 3 vezes (180 pedidos por hora, 45 entregadores).
+4. **Aparelhos:** entregador em Android com Chrome (aparelhos comuns dos últimos 2 anos); painel em Chrome ou Edge no computador. O dono testa no celular real. iPhone/Safari fora do piloto.
+
+## Decisões pedidas ao dono (registro)
 1. **D-10:** hospedagem e orçamento mensal (define backup fora da máquina, criptografia, RPO real e hardware para a carga).
 2. Aprovar ou mudar **RPO 15 min / RTO 4 h**.
 3. **Meta de carga do piloto:** pedidos por hora no pico, entregadores ao mesmo tempo, número de estabelecimentos.
