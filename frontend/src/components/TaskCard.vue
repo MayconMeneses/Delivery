@@ -186,7 +186,8 @@ function fail() {
 .addr { font-size: 1.1rem; font-weight: 700; }
 .ref { font-weight: 600; color: var(--ink-2); }
 .contact { margin-top: .3rem; gap: 1rem; }
-.contact a { font-weight: 700; }
+/* Ligar e Abrir no mapa: área de toque de 44 px (o entregador usa na rua, muitas vezes com uma mão). */
+.contact a { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; padding: 0 .25rem; }
 .pay { margin: 0; padding: .5rem .7rem; border-radius: var(--radius); background: #eef0f3; }
 .pay.collect { background: #fff4e5; color: #7c2d12; }
 .badge.pending { background: #fff4e5; color: #7c2d12; }
