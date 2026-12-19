@@ -258,15 +258,15 @@ func (s *server) customerRoutes(mux *http.ServeMux) {
 			})
 	})
 	s.handle(mux, "GET", "/api/v1/lai/search", func(w http.ResponseWriter, r *http.Request) {
-		q, err := lai.ParseQuery(r.URL.Query().Get("q"), r.URL.Query().Get("city_id"))
-		if err != nil {
-			s.fail(w, r, err)
-			return
-		}
+		// Sessão antes de validar a busca: sem login a resposta é sempre 401.
+		var q lai.Query
 		var internal []lai.Suggestion
-		err = s.cfg.Auth.InSessionAny(r.Context(), s.token(r), one(access.CustomersRead),
+		err := s.cfg.Auth.InSessionAny(r.Context(), s.token(r), one(access.CustomersRead),
 			func(ctx context.Context, tx pgx.Tx, _ auth.Principal) error {
 				var e error
+				if q, e = lai.ParseQuery(r.URL.Query().Get("q"), r.URL.Query().Get("city_id")); e != nil {
+					return e
+				}
 				internal, e = lai.Search(ctx, tx, q)
 				return e
 			})

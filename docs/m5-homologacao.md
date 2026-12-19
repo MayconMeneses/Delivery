@@ -29,7 +29,7 @@ Estados: PASS, FAIL, BLOCKED, NOT_RUN. BLOCKED e NOT_RUN não são aprovação.
 |------|--------|-------------|
 | Isolamento | PASS (testes acima) | repetir a suíte completa na versão candidata |
 | Restauração | PASS local; BLOCKED produção | backup criptografado, fora da máquina, com RPO de 15 min: depende da hospedagem (D-10) |
-| Segurança | NOT_RUN nesta rodada | `govulncheck` de novo; `-race` (precisa de compilador C no Windows); revisão de segurança das mudanças do M4; `npm audit` (envia a lista de pacotes ao registro do npm) |
+| Segurança | PASS com pendência | Parte 3: ZAP com sessão (114 regras), teste de todas as rotas por perfil, varredura de segredos, fuzzing, `npm audit` 0; 2 defeitos achados e corrigidos. Pendente: Go 1.27.5 (4 falhas conhecidas da biblioteca padrão; atualização depende de baixar o Go novo). `-race` NOT_RUN (sem compilador C; decisão do dono) |
 | Carga | PASS nesta máquina | 3× a meta do piloto por 10 min: todas as leituras com p95 < 300 ms e todos os comandos com p95 < 500 ms, zero erro (Parte 2). Não vale como hardware de produção (D-10); tempo real (websocket) NOT_RUN |
 | Resiliência | parcial | já testado: solver lento ou fora, OSRM fora, cliente lento no tempo real. Falta: banco caindo e voltando com a API no ar, reinício da API com sessões abertas |
 | Compatibilidade | NOT_RUN | só há Chromium aqui; outros navegadores e celulares reais ficam com o dono, conforme a matriz de aparelhos (a decidir) |
@@ -92,6 +92,26 @@ Limites e observações (não são aprovação de produção):
 - um ensaio curto antes (2 estabelecimentos, 600 pedidos/h, 70 s, base recém-criada) teve p95 acima da meta em tarefas do entregador, painel de pedidos e criar pedido, com amostras de 9 a 21 requisições logo após a partida. Não se repetiu na rodada de 10 min; fica registrado;
 - tempo real (websocket `/api/v1/events`) e envio de posição (rastreamento desligado) não entraram: NOT_RUN;
 - a API registra como "erro interno" (500) uma requisição cancelada pelo próprio cliente no fim do ensaio (`context canceled`). Não afeta o usuário; vale ajustar o registro depois para não gerar alarme falso.
+
+## Parte 3: segurança (2026-12-19)
+Ferramentas liberadas pelo dono: `govulncheck`, `npm audit` e ZAP local. `-race`: NOT_RUN por decisão do dono (não há compilador C nesta máquina; a concorrência segue coberta pelos cenários de disputa no banco).
+
+| Verificação | Resultado | Evidência |
+|---|---|---|
+| `govulncheck` v1.10.0 (compilado do cache local, sem baixar) | **FAIL (pendente)** | 4 falhas da biblioteca padrão do go1.27.4 alcançáveis pelo código: GO-2026-7038 (`encoding/json`, memória com erros de JSON), GO-2026-7049 (`net/http`, proxy HTTPS com HTTP/2), GO-2026-7051 (`net/http`, CPU no IDNA; também em `golang.org/x/net` v0.63.0), GO-2026-7052 (`httputil`, CPU com muitos trailers). Todas corrigidas no go1.27.5 (e `x/net` v0.64.0). Atualizar exige baixar o Go novo: pedido ao dono |
+| `npm audit` (frontend) | PASS | 0 vulnerabilidades |
+| ZAP `zap-api-scan` com sessão de dono, sobre uma cópia descartável do banco (API na porta 8092) | PASS após correção | 114 regras PASS (injeção SQL, XSS, travessia de caminho, injeção de comando, XXE, SSTI e outras), 0 FAIL; 1 alerta: erro 500 com caractere nulo (corrigido, abaixo). Rotas de sair, revogar sessão e WebSocket fora da varredura (encerrariam a sessão usada) |
+| Todas as rotas por perfil (`TestEveryRouteRequiresSessionAndRole`) | PASS após correção | percorre `httpapi.Routes` (inclusive rotas futuras): sem sessão → 401; entregador fora da lista dele → 403; auditor não escreve → 403. Mutações pegas: permissão do caixa aberta ao entregador; busca validando antes da sessão |
+| Varredura de segredos no histórico do git | PASS | nenhuma chave, token ou arquivo `.local` versionado; só as senhas fixas do banco de desenvolvimento local (`dev_*_pw`), que não podem ser usadas em produção (M6) |
+| Fuzzing do decodificador JSON (60 s) | PASS | 708.329 execuções; propriedade nova: objeto aceito nunca contém caractere nulo |
+| Cabeçalhos e cookie | PASS (conferido) | `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, CSP `default-src 'none'`; cookie `HttpOnly` + `SameSite=Strict` (+ `Secure` fora de localhost); WebSocket confere a origem |
+| Revisão das mudanças do M4 (financeiro, assinatura, tempo real, rastreamento) | PASS | cada rota nova tem permissão própria; rotas do entregador usam o usuário da sessão, nunca um ID do corpo; tabelas novas com RLS forçado (teste de guarda); tempo real exige origem permitida e sessão |
+
+Defeitos achados e corrigidos:
+1. **Caractere nulo virava erro 500** (achado pelo ZAP em `GET /customers?q=%00`; reproduzido também no corpo JSON e na busca de endereço). O banco recusa esse caractere em texto. Agora a API responde 422 em qualquer rota (URL) e em qualquer corpo JSON. Testes: `TestNULCharacterRejected` e o fuzzing; as duas proteções foram removidas de propósito e os testes falharam.
+2. **Busca de endereço validava o texto antes da sessão:** sem login a resposta era 422 em vez de 401. Agora a sessão vem primeiro.
+
+Observação aceita: nas rotas com corpo, um JSON malformado recebe 422 antes da checagem de sessão (o corpo é lido antes). Não revela dado nem toca o banco.
 
 ## Decisões do dono (2026-12-19)
 1. **D-10 (hospedagem):** decidir depois. O M5 segue no que dá para provar nesta máquina; backup de produção, criptografia e RPO real continuam **BLOCKED** até a decisão (dossiê em `docs/d10-hospedagem.md`).

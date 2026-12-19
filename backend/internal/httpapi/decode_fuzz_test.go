@@ -23,6 +23,7 @@ func FuzzDecode(f *testing.F) {
 	f.Add([]byte(`[1,2]`))
 	f.Add([]byte(`{"delivery_fee_cents":9223372036854775808}`))
 	f.Add([]byte(""))
+	f.Add([]byte(`{"notes":"a\u0000b"}`))
 	f.Fuzz(func(t *testing.T, body []byte) {
 		r := httptest.NewRequest(http.MethodPost, "/api/v1/orders", bytes.NewReader(body))
 		w := httptest.NewRecorder()
@@ -34,8 +35,12 @@ func FuzzDecode(f *testing.F) {
 			}
 			return
 		}
-		if _, err := json.Marshal(in); err != nil {
+		out, err := json.Marshal(in)
+		if err != nil {
 			t.Fatalf("objeto aceito não re-serializa: %v", err)
+		}
+		if bytes.Contains(out, []byte(`\u0000`)) {
+			t.Fatalf("objeto aceito com caractere nulo (o banco recusaria com erro 500): %s", out)
 		}
 	})
 }
