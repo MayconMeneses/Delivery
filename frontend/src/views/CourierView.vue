@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import { useLive } from '../lib/live'
 import TaskCard from '../components/TaskCard.vue'
+import MyTrail from '../components/MyTrail.vue'
 import { api, ApiError, type Courier, type CourierCash, type CourierPay, type CourierTask, type RouteNotice } from '../lib/api'
 import { noticeText } from '../lib/routes'
 import { commands, dismiss, loadTasks, needsLogin, offline, queuePersistent, saveTasks, startQueue, sync } from '../lib/courierQueue'
@@ -11,6 +12,7 @@ import { withIntent } from '../lib/intent'
 import { formatCents, shortId, timeHM } from '../lib/format'
 import { methodLabel } from '../lib/payment'
 import { courierStatus, label } from '../lib/labels'
+import { startTracker, type TrackerState, type TrackingConfig } from '../lib/tracking'
 
 const tasks = ref<CourierTask[]>([])
 const courier = ref<Courier | null>(null)
@@ -98,16 +100,50 @@ function changed(message?: string) {
   void load()
 }
 
+// Posição (D-09): só com o rastreamento ligado no servidor e entrega a caminho. A posição não
+// entra na fila offline; o servidor confere a janela de novo.
+const tracking = ref<TrackingConfig | null>(null)
+const trackState = ref<TrackerState | null>(null)
+const showTrail = ref(false)
+const onTheWay = computed(() => tasks.value.some((t) => t.delivery.status === 'in_transit'))
+let stopTracker: (() => void) | null = null
+function stopTracking() {
+  stopTracker?.()
+  stopTracker = null
+  trackState.value = null
+}
+watch([() => tracking.value?.enabled === true, onTheWay], ([enabled, going]) => {
+  if (enabled && going && !stopTracker) {
+    const cfg = tracking.value!
+    stopTracker = startTracker({
+      everyS: cfg.send_every_seconds, everyM: cfg.send_every_meters,
+      send: (f) => api.sendPosition({ lat: f.lat, lng: f.lng, accuracy_m: f.accuracy_m, device_at: new Date(f.atMs).toISOString() }),
+      onState: (st) => { trackState.value = st },
+    })
+  } else if (!(enabled && going)) {
+    stopTracking()
+  }
+})
+const trackText: Record<TrackerState, string> = {
+  starting: 'Ligando o GPS para enviar sua localização…',
+  sending: 'Enviando sua localização à loja enquanto há entrega a caminho.',
+  denied: 'A localização foi negada neste navegador. A loja não vê onde você está; libere nas configurações do navegador.',
+  unsupported: 'Este aparelho ou navegador não fornece localização.',
+  unavailable: 'Sem sinal de GPS agora. A loja vê a última posição recebida, com a hora.',
+}
+
 // Tempo real: recarrega a cada aviso (o load também envia a fila); sem o canal, a cada 20 s.
 useLive(() => void load(), 20000)
 const online = () => void load()
 onMounted(async () => {
   if (me.value) await startQueue({ userId: me.value.user_id, tenantId: me.value.tenant_id })
   void load()
+  api.trackingConfig().then((c) => { tracking.value = c }).catch(() => { tracking.value = null })
   window.addEventListener('online', online)
 })
 onBeforeUnmount(() => {
   window.removeEventListener('online', online)
+  stopTracking()
 })
 </script>
 
@@ -134,6 +170,25 @@ onBeforeUnmount(() => {
         {{ courier.status === 'available' ? 'Ficar offline' : 'Ficar disponível' }}
       </button>
     </div>
+
+    <div v-if="tracking?.enabled" class="card track" :class="{ on: onTheWay && trackState === 'sending' }">
+      <div class="row">
+        <span class="grow" role="status">
+          <template v-if="onTheWay && trackState">
+            <strong :class="{ warn: trackState === 'denied' || trackState === 'unsupported' || trackState === 'unavailable' }">{{ trackText[trackState] }}</strong>
+          </template>
+          <template v-else>Sua localização não está sendo enviada agora.</template>
+        </span>
+        <button class="btn-link" type="button" :aria-expanded="showTrail" @click="showTrail = !showTrail">
+          {{ showTrail ? 'Fechar meu trajeto' : 'Ver meu trajeto' }}
+        </button>
+      </div>
+      <p class="muted">
+        A localização só é enviada da saída para uma entrega até a última conclusão, para a loja ver quem está na rua
+        e planejar a rota a partir de onde você está. Só funciona com esta tela aberta.
+      </p>
+    </div>
+    <MyTrail v-if="tracking?.enabled && showTrail" />
 
     <p v-if="needsLogin" class="alert alert-error" role="alert">
       Sua sessão expirou. Entre de novo para enviar {{ pendingCount }} {{ pendingCount === 1 ? 'passo guardado' : 'passos guardados' }} no aparelho.
@@ -183,6 +238,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .cash { margin-top: .3rem; }
+.track { display: grid; gap: .3rem; }
+.track p { margin: 0; font-size: .9rem; }
+.track.on { border-color: #7c3aed; }
+.track .warn { color: var(--bad); }
 .courier { max-width: 560px; margin: 0 auto; padding: 1rem; display: grid; gap: .9rem; }
 .empty { display: grid; gap: .25rem; text-align: center; padding: 2rem 1rem; }
 </style>

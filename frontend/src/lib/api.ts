@@ -5,6 +5,7 @@
 
 import type { Payment } from './payment'
 import type { Subscription } from './subscription'
+import type { LiveCourier, Trail, TrackingConfig } from './tracking'
 
 export type Role = 'owner' | 'manager' | 'dispatcher' | 'attendant' | 'courier' | 'auditor'
 
@@ -172,7 +173,7 @@ export interface RoutePlan {
     distance_m: number
     duration_s: number
     /** Só para quem já está na rua: de onde a rota parte (estimado). */
-    start?: 'origin' | 'in_execution' | 'last_delivered'
+    start?: 'origin' | 'in_execution' | 'last_delivered' | 'live'
     /** Entregas a caminho, mantidas à frente e fora do cálculo. */
     frozen?: string[]
     stops: { delivery_id: string; leg_m: number; arrival_s: number }[]
@@ -330,6 +331,12 @@ export const api = {
   reverseTripPay: (adjustmentId: string, reason: string, key: string) =>
     request<unknown>('POST', `/api/v1/courier-pay-adjustments/${enc(adjustmentId)}/reverse`, { reason }, key),
   subscription: () => request<Subscription>('GET', '/api/v1/subscription'),
+  // Posição do entregador (D-09). Sem chave de idempotência: repetir só acrescenta um ponto.
+  trackingConfig: () => request<TrackingConfig>('GET', '/api/v1/courier/tracking'),
+  sendPosition: (f: { lat: number; lng: number; accuracy_m: number; device_at?: string }) =>
+    request<{ stored: boolean }>('POST', '/api/v1/courier/positions', f, undefined, 10_000),
+  myTrail: (date?: string) => request<Trail>('GET', '/api/v1/courier/positions' + (date ? `?date=${enc(date)}` : '')),
+  liveCouriers: () => request<LiveCourier[]>('GET', '/api/v1/couriers/live'),
   cashAll: () => request<CourierCash[]>('GET', '/api/v1/finance/cash'),
   recordHandover: (courierId: string, amountCents: number, note: string, key: string) =>
     request<CashHandover>('POST', `/api/v1/couriers/${enc(courierId)}/cash-handovers`, { amount_cents: amountCents, note }, key),

@@ -43,3 +43,21 @@
 ## Não verificado (NOT_RUN)
 - Consumo de bateria e dados num celular real.
 - Comportamento com tela bloqueada nos celulares usados em Croatá (matriz de suporte do §18).
+
+## Implementado (2026-12-19)
+Feito com dados de teste. **Desligado por padrão:** a API só aceita e mostra posições com `DELIVERY_TRACKING_ENABLED=1` (ligado só no ambiente de desenvolvimento). Em produção, ligar só depois da análise com advogado (decisão 4).
+
+- **Janela, conferida no servidor:** a posição só é aceita se o entregador do usuário logado tem entrega a caminho (`in_transit`). Coletada sem sair, ou depois da última conclusão: recusada (409). O entregador vem sempre da sessão, nunca do corpo.
+- **Envio no aparelho:** só com entrega a caminho, a cada 30 s ou 100 m (provisório). Para sozinho quando não há mais entrega a caminho. A posição **não** entra na fila offline: reenviada depois pareceria atual. O aviso na tela diz para que serve e que só funciona com a tela aberta.
+- **Guardado:** cada ponto com a hora do servidor (`received_at`, imposta pelo banco) e a do aparelho só como informação. "Ao vivo" é o ponto mais recente, sem tabela à parte. Pontos com menos de 10 s do anterior são ignorados.
+- **Retenção:** `go run ./cmd/purge-positions` (papel migrator, uma vez por dia) apaga o que passou de 30 dias. A política do banco só deixa apagar o que já venceu e exige a marca de limpeza. A aplicação não apaga nem altera pontos.
+- **Quem vê:** dono, gerente e despachante (`location.read`) veem a última posição de quem está a caminho agora, com a idade ("há 4 min"); depois de 2 min sem atualização o ponto fica cinza e a tela diz "sem atualização desde HH:MM". Quem não está a caminho não aparece. O entregador vê o próprio trajeto por dia ("Ver meu trajeto"), mesmo com o rastreamento desligado.
+- **Replanejamento:** a rota de quem está na rua parte da posição real (`start: live`) se ela tem menos de 2 min e é posterior à coleta do que ele leva; senão, volta para a partida estimada de antes.
+
+**Provisório (sem decisão do dono):** intervalo 30 s / 100 m; 2 min para considerar a posição velha; 10 s entre pontos. O despachante **não** vê o trajeto do dia, só a última posição (menos exposição; a decisão 4 do dossiê permitia o trajeto do dia, a confirmar).
+
+**Fica para depois:** o link do cliente para acompanhar o pedido (decisão 1, com desenho próprio).
+
+**Verificado:** testes de integração (janela, chave desligada, permissões, isolamento entre estabelecimentos, rajada, hora do servidor, trajeto só do próprio entregador, retenção pela política, partida real no replanejamento) com 15 mutações pegas; testes da regra do aparelho com 4 mutações pegas; telas do entregador e do despachante no navegador com dados simulados, inclusive 375 px sem rolagem lateral.
+
+**NOT_RUN:** celular real (bateria, dados, tela bloqueada); telas com login real; o agendamento diário do `purge-positions`.

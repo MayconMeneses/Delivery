@@ -92,12 +92,16 @@ go run ./cmd/seed-lai
 go run ./cmd/load-lai
 # retenção LGPD: apaga pontos da porta pendentes/recusados com mais de 180 dias (rodar 1x por dia)
 go run ./cmd/purge-observations
+# retenção LGPD: apaga o trajeto dos entregadores com mais de 30 dias (rodar 1x por dia)
+go run ./cmd/purge-positions
 # assinatura (operador da plataforma, nunca o estabelecimento): situação e uso do mês, "pago até", preço
 go run ./cmd/billing status
 go run ./cmd/billing pay -tenant <id> -until 2027-01-31 -receipt "<id do Pix>" -by "<seu nome>"
 go run ./cmd/billing price -amount 99,90 -by "<seu nome>"
 # 3) API aceitando o painel local
 $env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
+# posição do entregador (D-09): desligada por padrão; ligar só em desenvolvimento, com dados de teste
+$env:DELIVERY_TRACKING_ENABLED="1"
 go run ./cmd/api
 # 4) em outro terminal
 cd frontend; npm install; npm run dev   # http://localhost:5173

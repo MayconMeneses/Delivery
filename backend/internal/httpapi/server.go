@@ -54,6 +54,9 @@ type Config struct {
 	Live *live.Hub
 	// LiveRecheck: de quanto em quanto tempo o canal confere a sessão; 0 = 60 s.
 	LiveRecheck time.Duration
+	// Tracking liga a posição do entregador (D-09). Desligado por padrão: em produção só
+	// depois da análise com advogado (LGPD).
+	Tracking bool
 }
 
 type server struct{ cfg Config }

@@ -9,10 +9,15 @@ import (
 
 	"github.com/delivery/backend/internal/deliveries"
 	"github.com/delivery/backend/internal/platform/apperr"
+	"github.com/delivery/backend/internal/tracking"
 )
 
 // placeStarts define, para quem já está na rua, as paradas congeladas (a caminho) e o
-// ponto de onde a rota recalculada começa. Sem rastreamento (M4), a posição é estimada:
+// ponto de onde a rota recalculada começa:
+//  0. posição real enviada pelo celular (D-09), se recebida há menos de 2 min e depois da
+//     coleta do que ele leva agora;
+//
+// senão, estimada:
 //  1. com entrega a caminho: o endereço dela (a última que saiu);
 //  2. senão, a última entrega concluída depois da coleta do que ele leva agora;
 //  3. senão, o estabelecimento.
@@ -32,14 +37,21 @@ func placeStarts(ctx context.Context, tx pgx.Tx, p *Problem, held map[string][]o
 	if err != nil {
 		return err
 	}
+	live, err := livePositions(ctx, tx, ids)
+	if err != nil {
+		return err
+	}
 	for i := range p.Couriers {
 		c := &p.Couriers[i]
 		if !c.OnRoute {
 			continue
 		}
 		var going []openDelivery
-		var tripStart *time.Time
+		var tripStart, loadedAt *time.Time // loadedAt: primeira coleta do que ele leva agora
 		for _, d := range held[c.ID] {
+			if d.pickedAt != nil && (loadedAt == nil || d.pickedAt.Before(*loadedAt)) {
+				loadedAt = d.pickedAt
+			}
 			switch d.status {
 			case deliveries.StatusInTransit:
 				going = append(going, d)
@@ -57,7 +69,9 @@ func placeStarts(ctx context.Context, tx pgx.Tx, p *Problem, held map[string][]o
 
 		c.Start, c.StartNode = StartOrigin, 0
 		var at *Point
-		if n := len(going); n > 0 && going[n-1].lat != nil && going[n-1].lng != nil {
+		if l, ok := live[c.ID]; ok && loadedAt != nil && !l.at.Before(*loadedAt) {
+			c.Start, at = StartLive, &l.point
+		} else if n := len(going); n > 0 && going[n-1].lat != nil && going[n-1].lng != nil {
 			c.Start, at = StartInExecution, &Point{*going[n-1].lat, *going[n-1].lng}
 		} else if l, ok := last[c.ID]; ok && tripStart != nil && !l.at.Before(*tripStart) {
 			c.Start, at = StartLastDelivered, &l.point
@@ -86,6 +100,30 @@ func compareTimes(a, b *time.Time) int {
 type delivered struct {
 	at    time.Time
 	point Point
+}
+
+// livePositions: a última posição de cada entregador, só se recebida há menos de 2 min.
+func livePositions(ctx context.Context, tx pgx.Tx, courierIDs []string) (map[string]delivered, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT DISTINCT ON (courier_id) courier_id::text, received_at,
+		       public.ST_Y(location::public.geometry), public.ST_X(location::public.geometry)
+		  FROM app.courier_positions
+		 WHERE courier_id = ANY($1::text[]::uuid[]) AND received_at > now() - make_interval(secs => $2)
+		 ORDER BY courier_id, received_at DESC`, courierIDs, tracking.FreshFor.Seconds())
+	if err != nil {
+		return nil, apperr.FromDB(err)
+	}
+	defer rows.Close()
+	out := map[string]delivered{}
+	for rows.Next() {
+		var id string
+		var d delivered
+		if err := rows.Scan(&id, &d.at, &d.point.Lat, &d.point.Lng); err != nil {
+			return nil, apperr.FromDB(err)
+		}
+		out[id] = d
+	}
+	return out, apperr.FromDB(rows.Err())
 }
 
 // lastDelivered: a entrega concluída mais recente de cada entregador, com localização.

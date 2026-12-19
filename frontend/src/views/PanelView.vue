@@ -6,6 +6,7 @@ import OrderCard from '../components/OrderCard.vue'
 import NewOrderForm from '../components/NewOrderForm.vue'
 import ObservationReview from '../components/ObservationReview.vue'
 import RoutePlanner from '../components/RoutePlanner.vue'
+import CouriersMap from '../components/CouriersMap.vue'
 import AddressQuality from '../components/AddressQuality.vue'
 import { api, type BoardItem, type Courier } from '../lib/api'
 import { timeHM } from '../lib/format'
@@ -93,6 +94,7 @@ onMounted(() => { void load() })
 
     <ObservationReview v-if="can('addresses.review_location')" />
     <AddressQuality v-if="can('addresses.review_location')" />
+    <CouriersMap v-if="can('location.read')" />
     <RoutePlanner v-if="can('routes.plan')" :items="items" :couriers="couriers" @applied="changed" />
     <NewOrderForm v-if="showForm" @created="created" @close="showForm = false" />
 
