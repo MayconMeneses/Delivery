@@ -30,7 +30,7 @@ Estados: PASS, FAIL, BLOCKED, NOT_RUN. BLOCKED e NOT_RUN não são aprovação.
 | Isolamento | PASS (testes acima) | repetir a suíte completa na versão candidata |
 | Restauração | PASS local; BLOCKED produção | backup criptografado, fora da máquina, com RPO de 15 min: depende da hospedagem (D-10) |
 | Segurança | NOT_RUN nesta rodada | `govulncheck` de novo; `-race` (precisa de compilador C no Windows); revisão de segurança das mudanças do M4; `npm audit` (envia a lista de pacotes ao registro do npm) |
-| Carga | BLOCKED | meta de carga do piloto (pedidos por hora no pico, entregadores, estabelecimentos) a decidir; gerador em Go sem pacote novo; medir nesta máquina não vale como hardware de produção |
+| Carga | PASS nesta máquina | 3× a meta do piloto por 10 min: todas as leituras com p95 < 300 ms e todos os comandos com p95 < 500 ms, zero erro (Parte 2). Não vale como hardware de produção (D-10); tempo real (websocket) NOT_RUN |
 | Resiliência | parcial | já testado: solver lento ou fora, OSRM fora, cliente lento no tempo real. Falta: banco caindo e voltando com a API no ar, reinício da API com sessões abertas |
 | Compatibilidade | NOT_RUN | só há Chromium aqui; outros navegadores e celulares reais ficam com o dono, conforme a matriz de aparelhos (a decidir) |
 | Acessibilidade | parcial | teclado, foco e rótulos conferidos por tela nos marcos anteriores; falta passada geral e leitor de tela (NOT_RUN em todos os marcos). axe-core seria pacote novo (pedir) |
@@ -59,6 +59,39 @@ Resultado nesta máquina (banco de desenvolvimento, 21 MB, 5.071 linhas, cópia 
 - mesmo contêiner e mesmo disco da origem: não é independente da falha (§21);
 - cópia sem criptografia e sem controle de acesso próprio;
 - metas RPO 15 min / RTO 4 h ainda são **propostas** (M0), não aprovadas pelo dono.
+
+## Parte 2: teste de carga (2026-12-19)
+Gerador: `backend/cmd/loadtest` (Go, sem pacote novo). Ele só aceita uma base cujo nome começa com `delivery_load`, monta estabelecimentos fictícios (senha aleatória só na memória, nunca impressa) e cria as sessões pela mesma função de login da API, sem passar pelo limite por IP da rota HTTP. A API de carga é uma instância separada (porta 8093) com o motor de rotas e os mapas locais; rastreamento desligado.
+
+Como repetir (resumo): criar `delivery_load` igual a `deploy/initdb` (extensão `postgis`, esquema `app` do `delivery_migrator`, `USAGE` para `delivery_app`), migrar com `cmd/migrate`, subir a API com `DELIVERY_APP_DSN` nessa base e rodar `loadtest -tenants 5 -couriers 9 -orders-per-hour 180 -duration 10m -out resultado.json`. Apagar a base no fim.
+
+O que cada cliente simulado faz:
+- despachante (1 por estabelecimento): painel a cada 15 s (pedidos, entregadores, rotas vigentes, pontos da porta); pedidos chegando ao acaso no ritmo pedido; cada pedido é marcado pronto e atribuído a um entregador disponível; proposta de rota a cada 5 min;
+- entregador (9 por estabelecimento, 45 no total): tela a cada 20 s (tarefas, situação, aviso de rota, caixa, ganhos); coleta 1 min depois de atribuída, sai em seguida e conclui 3 min depois de sair.
+
+Resultado (5 estabelecimentos × 9 entregadores, 180 pedidos/h, 10 min, 7.715 requisições, 12,9 por segundo): **PASS**, zero erro e zero conflito (409).
+
+| Operação | n | p50 ms | p95 ms | p99 ms | máx ms |
+|---|---|---|---|---|---|
+| GET entregador: tarefas | 1.350 | 19 | 58 | 393 | 1.944 |
+| GET entregador: ganhos | 1.350 | 20 | 38 | 63 | 1.576 |
+| GET entregador: aviso de rota / caixa / situação | 1.350 cada | 15–16 | 29–31 | 44–49 | 79–309 |
+| GET painel: pedidos | 200 | 18 | 58 | 506 | 1.196 |
+| GET painel: entregadores / rotas / pontos da porta | 200–226 | 15–17 | 28–31 | 43–79 | 58–593 |
+| POST criar pedido | 26 | 32 | 114 | 2.022 | 2.022 |
+| POST atribuir | 26 | 26 | 102 | 442 | 442 |
+| POST pedido pronto | 26 | 22 | 46 | 63 | 63 |
+| POST entregador: coleta / saída / conclusão | 21 / 21 / 9 | 26–31 | 47–90 | 68–388 | 68–388 |
+| POST proposta de rota (sem meta aprovada) | 10 | 342 | 949 | 949 | 949 |
+
+Uso de recursos durante a carga (5 amostras): banco entre 10% e 37% de CPU e até 228 MiB de memória; motor de rotas e mapas quase parados (o cálculo de rota é curto e esporádico).
+
+Limites e observações (não são aprovação de produção):
+- máquina de desenvolvimento, com a API, o banco e o gerador no mesmo computador; o hardware de produção depende da D-10 e a carga precisa ser repetida lá;
+- a cauda existe: picos isolados de 1,2 s a 2 s (p99 de "criar pedido" com só 26 amostras é o próprio máximo). As metas aprovadas são de p95; os picos ficam registrados para comparar no servidor real;
+- um ensaio curto antes (2 estabelecimentos, 600 pedidos/h, 70 s, base recém-criada) teve p95 acima da meta em tarefas do entregador, painel de pedidos e criar pedido, com amostras de 9 a 21 requisições logo após a partida. Não se repetiu na rodada de 10 min; fica registrado;
+- tempo real (websocket `/api/v1/events`) e envio de posição (rastreamento desligado) não entraram: NOT_RUN;
+- a API registra como "erro interno" (500) uma requisição cancelada pelo próprio cliente no fim do ensaio (`context canceled`). Não afeta o usuário; vale ajustar o registro depois para não gerar alarme falso.
 
 ## Decisões do dono (2026-12-19)
 1. **D-10 (hospedagem):** decidir depois. O M5 segue no que dá para provar nesta máquina; backup de produção, criptografia e RPO real continuam **BLOCKED** até a decisão (dossiê em `docs/d10-hospedagem.md`).

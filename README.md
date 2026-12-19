@@ -99,6 +99,8 @@ go run ./cmd/purge-positions
 go run ./cmd/billing status
 go run ./cmd/billing pay -tenant <id> -until 2027-01-31 -receipt "<id do Pix>" -by "<seu nome>"
 go run ./cmd/billing price -amount 99,90 -by "<seu nome>"
+# teste de carga (M5): só aceita uma base delivery_load* e uma API ligada a ela; passo a passo em docs/m5-homologacao.md
+go run ./cmd/loadtest -api http://127.0.0.1:8093 -tenants 5 -couriers 9 -orders-per-hour 180 -duration 10m
 # 3) API aceitando o painel local
 $env:DELIVERY_ALLOWED_ORIGINS="http://localhost:5173"
 # posição do entregador (D-09): desligada por padrão; ligar só em desenvolvimento, com dados de teste
