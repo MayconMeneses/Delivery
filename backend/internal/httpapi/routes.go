@@ -11,6 +11,7 @@ import (
 	"github.com/delivery/backend/internal/access"
 	"github.com/delivery/backend/internal/addressmetrics"
 	"github.com/delivery/backend/internal/auth"
+	"github.com/delivery/backend/internal/billing"
 	"github.com/delivery/backend/internal/couriers"
 	"github.com/delivery/backend/internal/courierview"
 	"github.com/delivery/backend/internal/customers"
@@ -62,6 +63,11 @@ func (s *server) routes(mux *http.ServeMux) {
 	// Autenticação e sessões.
 	s.handle(mux, "POST", "/api/v1/auth/login", s.login)
 	s.handle(mux, "POST", "/api/v1/auth/logout", s.logout)
+	s.handle(mux, "GET", "/api/v1/subscription", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.OrdersRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			return billing.State(ctx, tx)
+		})
+	})
 	s.handle(mux, "GET", "/api/v1/me", func(w http.ResponseWriter, r *http.Request) {
 		s.query(w, r, one(access.SessionsSelf), func(_ context.Context, _ pgx.Tx, p auth.Principal) (any, error) {
 			perms := []access.Action{}

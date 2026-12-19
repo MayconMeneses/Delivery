@@ -154,6 +154,9 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		problem(w, http.StatusForbidden, "forbidden", "acesso negado")
 	case errors.Is(err, apperr.ErrNotFound):
 		problem(w, http.StatusNotFound, "not_found", "não encontrado")
+	case errors.Is(err, apperr.ErrSubscriptionBlocked):
+		problem(w, http.StatusPaymentRequired, "subscription_blocked",
+			"Assinatura vencida: pedidos novos estão bloqueados até o pagamento ser registrado. O que já está em andamento continua.")
 	case errors.Is(err, apperr.ErrIdempotencyMismatch):
 		problem(w, http.StatusUnprocessableEntity, "idempotency_mismatch", err.Error())
 	case errors.Is(err, apperr.ErrConflict):
