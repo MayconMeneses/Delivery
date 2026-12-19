@@ -29,7 +29,7 @@ Estados: PASS, FAIL, BLOCKED, NOT_RUN. BLOCKED e NOT_RUN não são aprovação.
 |------|--------|-------------|
 | Isolamento | PASS (testes acima) | repetir a suíte completa na versão candidata |
 | Restauração | PASS local; BLOCKED produção | backup criptografado, fora da máquina, com RPO de 15 min: depende da hospedagem (D-10) |
-| Segurança | PASS com pendência | Parte 3: ZAP com sessão (114 regras), teste de todas as rotas por perfil, varredura de segredos, fuzzing, `npm audit` 0; 2 defeitos achados e corrigidos. Pendente: Go 1.27.5 (4 falhas conhecidas da biblioteca padrão; atualização depende de baixar o Go novo). `-race` NOT_RUN (sem compilador C; decisão do dono) |
+| Segurança | PASS | Parte 3: ZAP com sessão (114 regras), teste de todas as rotas por perfil, varredura de segredos, fuzzing, `npm audit` 0, `govulncheck` 0 depois de atualizar para Go 1.27.5; 2 defeitos achados e corrigidos. `-race` NOT_RUN (sem compilador C; decisão do dono) |
 | Carga | PASS nesta máquina | 3× a meta do piloto por 10 min: todas as leituras com p95 < 300 ms e todos os comandos com p95 < 500 ms, zero erro (Parte 2). Não vale como hardware de produção (D-10); tempo real (websocket) NOT_RUN |
 | Resiliência | parcial | já testado: solver lento ou fora, OSRM fora, cliente lento no tempo real. Falta: banco caindo e voltando com a API no ar, reinício da API com sessões abertas |
 | Compatibilidade | NOT_RUN | só há Chromium aqui; outros navegadores e celulares reais ficam com o dono, conforme a matriz de aparelhos (a decidir) |
@@ -98,7 +98,7 @@ Ferramentas liberadas pelo dono: `govulncheck`, `npm audit` e ZAP local. `-race`
 
 | Verificação | Resultado | Evidência |
 |---|---|---|
-| `govulncheck` v1.10.0 (compilado do cache local, sem baixar) | **FAIL (pendente)** | 4 falhas da biblioteca padrão do go1.27.4 alcançáveis pelo código: GO-2026-7038 (`encoding/json`, memória com erros de JSON), GO-2026-7049 (`net/http`, proxy HTTPS com HTTP/2), GO-2026-7051 (`net/http`, CPU no IDNA; também em `golang.org/x/net` v0.63.0), GO-2026-7052 (`httputil`, CPU com muitos trailers). Todas corrigidas no go1.27.5 (e `x/net` v0.64.0). Atualizar exige baixar o Go novo: pedido ao dono |
+| `govulncheck` v1.10.0 (compilado do cache local, sem baixar) | PASS após atualização | primeira varredura: 4 falhas da biblioteca padrão do go1.27.4 alcançáveis pelo código: GO-2026-7038 (`encoding/json`, memória com erros de JSON), GO-2026-7049 (`net/http`, proxy HTTPS com HTTP/2), GO-2026-7051 (`net/http`, CPU no IDNA; também em `golang.org/x/net` v0.63.0), GO-2026-7052 (`httputil`, CPU com muitos trailers). Todas corrigidas no go1.27.5 (e `x/net` v0.64.0). Com a liberação do dono, `toolchain go1.27.5` e `golang.org/x/net` v0.64.0 no `go.mod`; nova varredura: "No vulnerabilities found"; `go vet` e suíte inteira do backend ok |
 | `npm audit` (frontend) | PASS | 0 vulnerabilidades |
 | ZAP `zap-api-scan` com sessão de dono, sobre uma cópia descartável do banco (API na porta 8092) | PASS após correção | 114 regras PASS (injeção SQL, XSS, travessia de caminho, injeção de comando, XXE, SSTI e outras), 0 FAIL; 1 alerta: erro 500 com caractere nulo (corrigido, abaixo). Rotas de sair, revogar sessão e WebSocket fora da varredura (encerrariam a sessão usada) |
 | Todas as rotas por perfil (`TestEveryRouteRequiresSessionAndRole`) | PASS após correção | percorre `httpapi.Routes` (inclusive rotas futuras): sem sessão → 401; entregador fora da lista dele → 403; auditor não escreve → 403. Mutações pegas: permissão do caixa aberta ao entregador; busca validando antes da sessão |
