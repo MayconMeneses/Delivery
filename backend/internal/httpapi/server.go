@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/delivery/backend/internal/access"
 	"github.com/delivery/backend/internal/auth"
@@ -58,7 +59,12 @@ type Config struct {
 	// Tracking liga a posição do entregador (D-09). Desligado por padrão: em produção só
 	// depois da análise com advogado (LGPD).
 	Tracking bool
+	// RequestTimeout: prazo de cada requisição (banco travado não pode prender a API); 0 = 15 s.
+	// O canal de tempo real tem prazos próprios.
+	RequestTimeout time.Duration
 }
+
+const defaultRequestTimeout = 15 * time.Second
 
 type server struct{ cfg Config }
 
@@ -72,6 +78,9 @@ func New(cfg Config) http.Handler {
 	}
 	if cfg.Planner == nil {
 		cfg.Planner = routing.NewPlanner()
+	}
+	if cfg.RequestTimeout <= 0 {
+		cfg.RequestTimeout = defaultRequestTimeout
 	}
 	s := &server{cfg: cfg}
 	mux := http.NewServeMux()
@@ -124,6 +133,11 @@ func (s *server) middleware(next http.Handler) http.Handler {
 		if hasNUL(r) {
 			problem(sw, http.StatusUnprocessableEntity, "invalid", "caractere nulo não é aceito")
 			return
+		}
+		if r.URL.Path != "/api/v1/events" {
+			ctx, cancel := context.WithTimeout(r.Context(), s.cfg.RequestTimeout)
+			defer cancel()
+			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(sw, r)
 	})
@@ -189,6 +203,11 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 		problem(w, http.StatusConflict, "conflict", err.Error())
 	case errors.Is(err, apperr.ErrInvalid):
 		problem(w, http.StatusUnprocessableEntity, "invalid", err.Error())
+	case unavailable(err):
+		// Banco travado ou fora do ar: falha passageira, o cliente tenta de novo (nada foi gravado).
+		s.cfg.Logger.Warn("indisponível", "path", r.URL.Path, "request_id", w.Header().Get("X-Request-ID"), "err", err)
+		w.Header().Set("Retry-After", "5")
+		problem(w, http.StatusServiceUnavailable, "unavailable", "serviço temporariamente indisponível; tente de novo")
 	default:
 		s.cfg.Logger.Error("erro interno", "path", r.URL.Path, "request_id", w.Header().Get("X-Request-ID"), "err", err)
 		problem(w, http.StatusInternalServerError, "internal", "erro interno")
@@ -280,3 +299,9 @@ func (s *server) command(w http.ResponseWriter, r *http.Request, actions []acces
 func one(a access.Action) []access.Action { return []access.Action{a} }
 
 func trimmed(v string) string { return strings.TrimSpace(v) }
+
+// unavailable: prazo estourado, cliente desistiu ou banco recusando conexão.
+func unavailable(err error) bool {
+	var ce *pgconn.ConnectError
+	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &ce)
+}

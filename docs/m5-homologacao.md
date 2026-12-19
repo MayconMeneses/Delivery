@@ -31,7 +31,7 @@ Estados: PASS, FAIL, BLOCKED, NOT_RUN. BLOCKED e NOT_RUN não são aprovação.
 | Restauração | PASS local; BLOCKED produção | backup criptografado, fora da máquina, com RPO de 15 min: depende da hospedagem (D-10) |
 | Segurança | PASS | Parte 3: ZAP com sessão (114 regras), teste de todas as rotas por perfil, varredura de segredos, fuzzing, `npm audit` 0, `govulncheck` 0 depois de atualizar para Go 1.27.5; 2 defeitos achados e corrigidos. `-race` NOT_RUN (sem compilador C; decisão do dono) |
 | Carga | PASS nesta máquina | 3× a meta do piloto por 10 min: todas as leituras com p95 < 300 ms e todos os comandos com p95 < 500 ms, zero erro (Parte 2). Não vale como hardware de produção (D-10); tempo real (websocket) NOT_RUN |
-| Resiliência | parcial | já testado: solver lento ou fora, OSRM fora, cliente lento no tempo real. Falta: banco caindo e voltando com a API no ar, reinício da API com sessões abertas |
+| Resiliência | PASS nesta máquina | Parte 4: banco travado, banco parado e reinício da API com sessões abertas (`deploy/resilience-drill.ps1`, 2 rodadas PASS); 1 defeito achado e corrigido (banco travado prendia a API). Motor de rotas e mapas fora do ar: testes automáticos já existentes. Falta repetir no servidor real (D-10) |
 | Compatibilidade | NOT_RUN | só há Chromium aqui; outros navegadores e celulares reais ficam com o dono, conforme a matriz de aparelhos (a decidir) |
 | Acessibilidade | parcial | teclado, foco e rótulos conferidos por tela nos marcos anteriores; falta passada geral e leitor de tela (NOT_RUN em todos os marcos). axe-core seria pacote novo (pedir) |
 
@@ -112,6 +112,37 @@ Defeitos achados e corrigidos:
 2. **Busca de endereço validava o texto antes da sessão:** sem login a resposta era 422 em vez de 401. Agora a sessão vem primeiro.
 
 Observação aceita: nas rotas com corpo, um JSON malformado recebe 422 antes da checagem de sessão (o corpo é lido antes). Não revela dado nem toca o banco.
+
+## Parte 4: resiliência (2026-12-19)
+Roteiro: `deploy/resilience-drill.ps1` (PowerShell 7). Ele sobe uma API própria (porta 8092) ligada a uma cópia descartável do banco, feita por `deploy/restore-drill.ps1 -Keep`, e faz o seguinte:
+1. pausa o contêiner do banco (banco **travado**: a conexão existe, mas não responde) e depois despausa;
+2. para o contêiner (banco **fora do ar**: conexão recusada) e depois sobe de novo;
+3. reinicia a API.
+
+Em cada etapa ele confere quatro coisas:
+- a resposta da API e o tempo que ela levou;
+- se a mesma sessão continua valendo;
+- se um comando recusado ficou de fora do banco;
+- se o mesmo comando reenviado com a mesma `Idempotency-Key` é gravado uma vez só.
+
+Atenção: o roteiro pausa e para o contêiner `delivery-db` inteiro, então o banco de desenvolvimento também fica fora do ar por alguns segundos.
+
+**Defeito achado e corrigido:** com o banco travado, leituras e comandos ficavam presos por mais de 60 s sem resposta. Cada requisição presa segura uma conexão, e a API inteira travaria em pouco tempo. Com o banco fora do ar, as respostas eram 500, registradas como "erro interno".
+- Correção: prazo de 15 s por requisição (`httpapi.Config.RequestTimeout`; o canal de tempo real tem prazos próprios). Prazo estourado ou banco recusando conexão agora respondem **503 com `Retry-After: 5`** e ficam registrados como aviso, não como erro interno. O app do entregador já tratava 5xx como "tentar de novo depois", com espera progressiva.
+- Por que 15 s: o cálculo de rota usa no máximo cerca de 2 s mais a matriz de distâncias.
+- Teste: `TestHungDatabaseAnswers503WithinDeadline`, com um "banco" falso que aceita a conexão e nunca responde. Retirar o prazo faz a API ficar presa; retirar o 503 devolve 500. Os dois casos foram pegos.
+
+Resultado depois da correção (2 rodadas, todas as verificações PASS):
+
+| Situação | Resultado |
+|---|---|
+| Banco travado | saúde responde 503 em ~2 s; leitura e comando respondem 503 em ~15 s (o prazo); nada é gravado; ao destravar, a API volta em menos de 0,1 s com a mesma sessão |
+| Banco fora do ar | saúde, leitura e comando respondem 503 em menos de 30 ms; ao subir o banco, a API volta sozinha (0,1 a 0,5 s depois de o banco aceitar conexões; 1,5 a 2,3 s desde o start), sem reiniciar e com a mesma sessão |
+| Reenvio depois da volta | o mesmo comando duas vezes: 201 e 201 marcado como repetido; uma linha só no banco |
+| API reiniciada | sobe em 0,5 a 0,7 s; a mesma sessão continua valendo (sessões ficam no banco); o reenvio continua sem duplicar |
+| Motor de rotas ou mapas fora do ar / lentos | coberto por testes automáticos já existentes: `TestBestOfSurvivesBadEngine`, `TestSlowMatrixStillPlans`, `TestOSRMRejectsBadReplies`, `TestPlannerDistinguishesOutcomes`; cliente lento no tempo real: `TestSlowClientIsDroppedWithoutBlocking`. Não repetido ao vivo nesta parte |
+
+Limites: o banco e a API estão na mesma máquina, a rede não foi degradada (perda de pacotes, latência) e o tempo real com a API reiniciando não foi ensaiado ao vivo (o app reconecta sozinho; teste de unidade em `live.test.ts`). Tudo precisa ser repetido no servidor real (D-10).
 
 ## Decisões do dono (2026-12-19)
 1. **D-10 (hospedagem):** decidir depois. O M5 segue no que dá para provar nesta máquina; backup de produção, criptografia e RPO real continuam **BLOCKED** até a decisão (dossiê em `docs/d10-hospedagem.md`).
