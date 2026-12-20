@@ -1,0 +1,2 @@
+# Scripts que rodam em Linux (contêineres): sempre LF, mesmo com core.autocrlf no Windows.
+*.sh text eol=lf

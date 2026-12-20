@@ -112,3 +112,12 @@ cd frontend; npm install; npm run dev   # http://localhost:5173
 
 Usuários do seed: `dono@demo.invalid` (painel) e `entregador@demo.invalid` (tela do entregador), ambos com a senha escolhida.
 Testes do frontend: `npm test`; checagem de tipos: `npm run typecheck`.
+
+## Imagens de produção
+
+```powershell
+pwsh -File deploy/prod/build.ps1                                # imagem delivery-api:<commit> (recusa alterações não commitadas)
+pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<commit>   # ensaio da pilha de produção nesta máquina
+```
+
+Fora de localhost a API não sobe com configuração insegura: cookie sem `Secure`/`__Host-`, origem sem `https://` ou senha de desenvolvimento no banco.

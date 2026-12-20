@@ -1,0 +1,110 @@
+# Ambiente de produção.
+#
+# Antes de subir:
+#   1. pwsh -File deploy/prod/build.ps1            -> imagem delivery-api:<commit>
+#   2. secrets/ com três arquivos (fora do git, uma senha forte em cada, 20+ caracteres):
+#        postgres_admin_password, migrator_password, app_password
+#   3. prod.local.env a partir de prod.env.example (fora do git), com as mesmas senhas nas DSNs
+#   4. DELIVERY_API_IMAGE=delivery-api:<commit> docker compose -f deploy/prod/compose.yml --env-file deploy/prod/prod.local.env up -d
+name: delivery-prod
+
+services:
+  db:
+    image: postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6 # 17-3.5
+    init: true
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: delivery_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+      POSTGRES_DB: postgres
+      DELIVERY_MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
+      DELIVERY_APP_PASSWORD_FILE: /run/secrets/app_password
+    secrets: [postgres_admin_password, migrator_password, app_password]
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+      - pgdata:/var/lib/postgresql/data
+    mem_limit: 1g
+    shm_size: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U delivery_admin -d delivery"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    # Sem porta publicada: só a rede interna do compose chega ao banco.
+
+  # Roda as migrations e sai. A API só sobe depois que ele termina com sucesso.
+  migrate:
+    image: ${DELIVERY_API_IMAGE:?defina DELIVERY_API_IMAGE=delivery-api:<commit>}
+    entrypoint: ["/delivery-migrate"]
+    environment:
+      DELIVERY_MIGRATOR_DSN: ${DELIVERY_MIGRATOR_DSN:?defina em prod.local.env}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+
+  api:
+    image: ${DELIVERY_API_IMAGE:?defina DELIVERY_API_IMAGE=delivery-api:<commit>}
+    restart: unless-stopped
+    environment:
+      DELIVERY_APP_DSN: ${DELIVERY_APP_DSN:?defina em prod.local.env}
+      DELIVERY_ADDR: ":8080"
+      DELIVERY_COOKIE_SECURE: "1"
+      DELIVERY_COOKIE_NAME: "__Host-session"
+      DELIVERY_ALLOWED_ORIGINS: ${DELIVERY_ALLOWED_ORIGINS:?defina a origem https:// do painel}
+      DELIVERY_OSRM_URL: ${DELIVERY_OSRM_URL:-}
+      DELIVERY_SOLVER_URL: ${DELIVERY_SOLVER_URL:-}
+      DELIVERY_SOLVER_TOKEN: ${DELIVERY_SOLVER_TOKEN:-}
+      # Rastreamento do entregador (D-09) desligado até a análise jurídica: não defina DELIVERY_TRACKING_ENABLED.
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 256
+    stop_grace_period: 15s # a API encerra conexões em até 10 s ao receber SIGTERM
+    ports:
+      # Só nesta máquina: quem atende a internet (HTTPS) é o proxy reverso.
+      - "127.0.0.1:${DELIVERY_API_PORT:-8080}:8080"
+
+  solver:
+    image: delivery-solver:dev # TODO M6: etiquetar por commit, como a API
+    profiles: [rotas]
+    restart: unless-stopped
+    environment:
+      DELIVERY_SOLVER_TOKEN: ${DELIVERY_SOLVER_TOKEN:-}
+    init: true
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    cpus: 2
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 64
+
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
+    profiles: [rotas]
+    restart: unless-stopped
+    command: osrm-routed --algorithm ch --max-table-size 260 --verbosity WARNING /data/mapa.osrm
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    volumes:
+      - osrm-data:/data:ro
+
+secrets:
+  postgres_admin_password: { file: ./secrets/postgres_admin_password }
+  migrator_password: { file: ./secrets/migrator_password }
+  app_password: { file: ./secrets/app_password }
+
+volumes:
+  pgdata:
+  osrm-data:

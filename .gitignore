@@ -28,3 +28,7 @@ Thumbs.db
 
 # anotações locais do ambiente (fora do Git)
 *.local.md
+
+# produção: binários do build e segredos (deploy/prod)
+deploy/prod/build/
+deploy/prod/secrets/

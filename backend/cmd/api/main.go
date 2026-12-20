@@ -31,8 +31,15 @@ import (
 	"github.com/delivery/backend/internal/routing"
 )
 
+// version: gravada no build da imagem (-ldflags "-X main.version=..."), para saber o que está no ar.
+var version = "dev"
+
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// "delivery-api healthcheck": checagem do contêiner (a imagem não tem shell nem curl).
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		os.Exit(healthcheck(os.Getenv("DELIVERY_ADDR")))
+	}
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("version", version)
 	dsn := os.Getenv("DELIVERY_APP_DSN")
 	if dsn == "" {
 		log.Error("DELIVERY_APP_DSN não definida")
@@ -43,10 +50,20 @@ func main() {
 		addr = "127.0.0.1:8080"
 	}
 	origins := map[string]bool{}
+	var originList []string
 	for _, o := range strings.Split(os.Getenv("DELIVERY_ALLOWED_ORIGINS"), ",") {
 		if o = strings.TrimSpace(o); o != "" {
 			origins[o] = true
+			originList = append(originList, o)
 		}
+	}
+	// Trava de produção (M6): fora de localhost, configuração insegura não sobe.
+	if bad := checkSettings(settings{Addr: addr, DSN: dsn, CookieSecure: os.Getenv("DELIVERY_COOKIE_SECURE") == "1",
+		CookieName: os.Getenv("DELIVERY_COOKIE_NAME"), Origins: originList}); len(bad) > 0 {
+		for _, b := range bad {
+			log.Error("configuração recusada", "motivo", b)
+		}
+		os.Exit(1)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
