@@ -26,7 +26,9 @@ services:
     mem_limit: 1g
     shm_size: 256m
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U delivery_admin -d delivery"]
+      # Por TCP: na primeira subida o Postgres roda um servidor temporário só no socket local enquanto
+      # cria os papéis e reinicia em seguida; checando pelo socket, o migrador conectava nessa troca.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U delivery_admin -d delivery"]
       interval: 10s
       timeout: 10s
       retries: 10
