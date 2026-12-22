@@ -1,7 +1,8 @@
 ﻿# Ensaio da pilha de produção nesta máquina (M6). Projeto Docker separado (delivery-prodtest),
 # senhas aleatórias geradas aqui, só em memória, API em 127.0.0.1:18080. Não toca no ambiente
 # de desenvolvimento. Confere: banco criado do zero com os papéis, migrations, API saudável,
-# trava de produção (configuração insegura não sobe) e a imagem sem root.
+# trava de produção (configuração insegura não sobe), a imagem sem root e o cadastro do primeiro
+# estabelecimento com login do dono.
 #
 # Uso (na raiz do projeto, depois de deploy/prod/build.ps1): pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<versão>
 param([Parameter(Mandatory)][string]$Image, [int]$Port = 18080)
@@ -52,6 +53,19 @@ try {
     -Headers @{ 'X-CSRF-Protection' = '1'; Origin = 'http://painel.teste.invalid' } -Body '{}' -SkipHttpErrorCheck
   Check 'origem http recusada' ($bad.StatusCode -eq 403) "$($bad.StatusCode)"
 
+  # Primeiro estabelecimento real: cadastro pela própria imagem e login do dono pela API.
+  $ownerPw = New-Secret; $env:DELIVERY_OWNER_PASSWORD = $ownerPw
+  # "-e NOME" sem valor: o Docker copia do ambiente; a senha não aparece na linha de comando.
+  # Mesmo comando do servidor (compose run no serviço api).
+  $tout = docker @compose run --rm --no-deps -e DELIVERY_OWNER_PASSWORD --entrypoint /delivery-tenant api create -name 'Estabelecimento Ensaio' -owner-email dono@ensaio.invalid -owner-name 'Dono Ensaio' 2>&1
+  Check 'cadastro de estabelecimento pela imagem' (($LASTEXITCODE -eq 0) -and ("$tout" -match 'estabelecimento criado') -and ("$tout" -notmatch [regex]::Escape($ownerPw))) "código $LASTEXITCODE"
+  $ol = Invoke-WebRequest "http://127.0.0.1:$Port/api/v1/auth/login" -Method Post -ContentType 'application/json' `
+    -Headers @{ 'X-CSRF-Protection' = '1'; Origin = 'https://painel.teste.invalid' } `
+    -Body (@{ email = 'dono@ensaio.invalid'; password = $ownerPw } | ConvertTo-Json) -SkipHttpErrorCheck
+  $cookie = "$($ol.Headers['Set-Cookie'])"
+  Check 'dono entra; cookie __Host- Secure HttpOnly' (($ol.StatusCode -eq 200) -and ($cookie -match '^__Host-session=') -and ($cookie -match '(?i)secure') -and ($cookie -match '(?i)httponly')) "$($ol.StatusCode)"
+  $ownerPw = $null; Remove-Item Env:DELIVERY_OWNER_PASSWORD
+
   $rls = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='app' and c.relkind='r' and c.relname<>'goose_db_version' and not (c.relrowsecurity and c.relforcerowsecurity)"
   Check 'RLS forçado em todas as tabelas' ($rls -eq '0') "tabelas sem RLS: $rls"
   $roles = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc "select rolname||':'||rolsuper::int||rolbypassrls::int from pg_roles where rolname in ('delivery_app','delivery_migrator') order by 1"
@@ -84,4 +98,4 @@ try {
   Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 }
 $results | Format-Table -AutoSize -Wrap | Out-String -Width 200
-if ($results.Estado -contains 'FAIL' -or $results.Count -lt 13) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }
+if ($results.Estado -contains 'FAIL' -or $results.Count -lt 15) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }

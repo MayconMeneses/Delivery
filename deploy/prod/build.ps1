@@ -1,4 +1,4 @@
-# Monta a imagem de produção da API: delivery-api:<versão>.
+﻿# Monta a imagem de produção da API: delivery-api:<versão>.
 # A versão é o commit atual (curto); com alterações não commitadas o build é recusado, para que
 # a imagem no ar sempre corresponda a um commit do repositório (artefato revisado, M6).
 #
@@ -22,6 +22,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'build da API falhou' }
     go build -trimpath -ldflags '-s -w' -o "$out/delivery-migrate" ./cmd/migrate
     if ($LASTEXITCODE -ne 0) { throw 'build do migrador falhou' }
+    go build -trimpath -ldflags '-s -w' -o "$out/delivery-tenant" ./cmd/tenant
+    if ($LASTEXITCODE -ne 0) { throw 'build do cadastro de estabelecimento falhou' }
   } finally {
     Pop-Location
     Remove-Item Env:CGO_ENABLED, Env:GOOS, Env:GOARCH
