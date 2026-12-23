@@ -204,7 +204,8 @@ func (s *server) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, apperr.ErrInvalid):
 		problem(w, http.StatusUnprocessableEntity, "invalid", err.Error())
 	case unavailable(err):
-		// Banco travado ou fora do ar: falha passageira, o cliente tenta de novo (nada foi gravado).
+		// Banco travado ou fora do ar: falha passageira, o cliente tenta de novo. Se a conexão caiu
+		// durante o commit, pode ter gravado: a Idempotency-Key dos comandos evita repetir.
 		s.cfg.Logger.Warn("indisponível", "path", r.URL.Path, "request_id", w.Header().Get("X-Request-ID"), "err", err)
 		w.Header().Set("Retry-After", "5")
 		problem(w, http.StatusServiceUnavailable, "unavailable", "serviço temporariamente indisponível; tente de novo")
@@ -300,8 +301,21 @@ func one(a access.Action) []access.Action { return []access.Action{a} }
 
 func trimmed(v string) string { return strings.TrimSpace(v) }
 
-// unavailable: prazo estourado, cliente desistiu ou banco recusando conexão.
+// unavailable: prazo estourado, cliente desistiu, banco recusando conexão ou conexão perdida no
+// meio da consulta. Erro de consulta (SQL, permissão, dado) não entra: continua sendo erro interno.
 func unavailable(err error) bool {
 	var ce *pgconn.ConnectError
-	return errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &ce)
+	var op *net.OpError
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) || errors.As(err, &ce) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, pgconn.ErrConnClosed) || errors.As(err, &op) {
+		return true
+	}
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "57P01", "57P02", "57P03": // desligando, caiu, ainda subindo
+			return true
+		}
+	}
+	return false
 }
