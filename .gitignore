@@ -32,3 +32,4 @@ Thumbs.db
 # produção: binários do build e segredos (deploy/prod)
 deploy/prod/build/
 deploy/prod/secrets/
+deploy/prod/web/dist/

@@ -1,4 +1,5 @@
-﻿# Monta as imagens de produção: delivery-api:<versão> e delivery-solver:<versão> (motor de rotas).
+﻿# Monta as imagens de produção: delivery-api, delivery-web (HTTPS e painel) e delivery-solver (motor de rotas)
+# com a etiqueta <versão>, e delivery-db (banco e backup) com a etiqueta do conteúdo de deploy/prod/db.
 # A versão é o commit atual (curto); com alterações não commitadas o build é recusado, para que
 # a imagem no ar sempre corresponda a um commit do repositório (artefato revisado, M6).
 #
@@ -36,7 +37,22 @@ try {
   # Sem o cache das dependências, este baixa a base Python e o OR-Tools (fixados por digest e hash).
   docker build --label $label -t "delivery-solver:$version" solver
   if ($LASTEXITCODE -ne 0) { throw 'docker build do motor de rotas falhou' }
+  Push-Location frontend
+  try { npm run build; if ($LASTEXITCODE -ne 0) { throw 'build do painel falhou' } } finally { Pop-Location }
+  $dist = Join-Path $PSScriptRoot 'web/dist'
+  if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
+  Copy-Item -Recurse frontend/dist $dist
+  docker build --label $label -t "delivery-web:$version" deploy/prod/web
+  if ($LASTEXITCODE -ne 0) { throw 'docker build do proxy falhou' }
+
+  # O banco tem etiqueta própria: publicar uma versão da API não deve reiniciar o Postgres.
+  $dbDirty = git status --porcelain -- deploy/prod/db
+  $dbVersion = if ($dbDirty) { 'dev-dirty' } else { (git rev-parse HEAD:deploy/prod/db).Substring(0, 12) }
+  docker build --label "org.opencontainers.image.revision=$dbVersion" -t "delivery-db:$dbVersion" deploy/prod/db
+  if ($LASTEXITCODE -ne 0) { throw 'docker build do banco falhou' }
   "imagem: delivery-api:$version"
+  "imagem: delivery-web:$version"
+  "imagem: delivery-db:$dbVersion"
   "imagem: delivery-solver:$version"
 } finally {
   Pop-Location

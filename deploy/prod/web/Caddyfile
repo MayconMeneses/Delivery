@@ -1,0 +1,60 @@
+# Porta de entrada da internet: HTTPS automático, painel (arquivos estáticos) e API no mesmo endereço.
+# DELIVERY_SITE         domínio do painel (ex.: painel.exemplo.com.br)
+# DELIVERY_CADDY_EXTRA  opção global extra; só os ensaios usam ("local_certs": certificado próprio, sem internet)
+{
+	admin off
+	http_port 8080
+	https_port 8443
+	{$DELIVERY_CADDY_EXTRA}
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_header 10s
+			idle 2m
+		}
+	}
+}
+
+# Checagem do contêiner: só dentro dele.
+http://127.0.0.1:8081 {
+	respond "ok" 200
+}
+
+{$DELIVERY_SITE} {
+	header Strict-Transport-Security "max-age=31536000"
+	encode zstd gzip
+
+	# A API manda os próprios cabeçalhos de segurança. O Caddy descarta o X-Forwarded-For recebido do
+	# cliente e escreve o endereço real; a API só aceita esse cabeçalho vindo daqui (DELIVERY_TRUSTED_PROXY).
+	@api path /api/* /healthz
+	handle @api {
+		request_body {
+			max_size 2MB
+		}
+		reverse_proxy api:8080
+	}
+
+	handle {
+		root * /srv
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			# Com a origem (sem o caminho): a chave do mapa é restrita por domínio no provedor.
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://maps.geoapify.com; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			-Server
+		}
+		# Arquivos com hash no nome nunca mudam; o resto é conferido a cada visita (versão nova aparece logo).
+		@hashed path /assets/*
+		handle @hashed {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+		handle {
+			header Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

@@ -1,17 +1,24 @@
 # Ambiente de produção.
+# Quatro imagens próprias: API, banco com pgBackRest, web (HTTPS e painel) e, no perfil "rotas", o motor.
 #
 # Antes de subir:
-#   1. pwsh -File deploy/prod/build.ps1            -> imagens delivery-api:<commit> e delivery-solver:<commit>
-#   2. secrets/ com três arquivos (fora do git, uma senha forte em cada, 20+ caracteres):
+#   1. pwsh -File deploy/prod/build.ps1            -> imagens (a lista aparece no fim)
+#   2. secrets/ (fora do git): uma senha forte em cada um destes, 20+ caracteres:
 #        postgres_admin_password, migrator_password, app_password
+#      e pgbackrest_repo, a partir de pgbackrest-repo.example.conf
 #   3. prod.local.env a partir de prod.env.example (fora do git), com as mesmas senhas nas DSNs
-#   4. DELIVERY_API_IMAGE=delivery-api:<commit> docker compose -f deploy/prod/compose.yml --env-file deploy/prod/prod.local.env up -d
+#   4. docker compose -f deploy/prod/compose.yml --env-file deploy/prod/prod.local.env up -d
 name: delivery-prod
 
 services:
   db:
-    image: postgis/postgis@sha256:01a6a70e41e6c4467c8f55f6063555ed72db2d6662cd0d571040d42eadaeb6f6 # 17-3.5
+    image: ${DELIVERY_DB_IMAGE:?defina DELIVERY_DB_IMAGE=delivery-db:<versão>} # PostgreSQL 17 + PostGIS 3.7 + pgBackRest
+    pull_policy: never
     init: true
+    # Cada trecho do registro (WAL) vai para o backup ao encher ou em 5 min: perda máxima bem abaixo do RPO de 15 min.
+    command: >-
+      postgres -c archive_mode=on -c archive_timeout=${DELIVERY_ARCHIVE_TIMEOUT:-300}
+      -c archive_command='pgbackrest --stanza=delivery archive-push %p' -c wal_compression=on
     restart: unless-stopped
     environment:
       POSTGRES_USER: delivery_admin
@@ -19,10 +26,15 @@ services:
       POSTGRES_DB: postgres
       DELIVERY_MIGRATOR_PASSWORD_FILE: /run/secrets/migrator_password
       DELIVERY_APP_PASSWORD_FILE: /run/secrets/app_password
-    secrets: [postgres_admin_password, migrator_password, app_password]
+    secrets:
+      - postgres_admin_password
+      - migrator_password
+      - app_password
+      - { source: pgbackrest_repo, target: /etc/pgbackrest/conf.d/repo.conf }
     volumes:
       - ./initdb:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql/data
+      - pgsocket:/var/run/postgresql
     mem_limit: 1g
     shm_size: 256m
     healthcheck:
@@ -33,6 +45,35 @@ services:
       timeout: 10s
       retries: 10
     # Sem porta publicada: só a rede interna do compose chega ao banco.
+
+  # Cópias completas e incrementais, criptografadas antes de sair daqui. Fala com o banco pelo socket local.
+  backup:
+    image: ${DELIVERY_DB_IMAGE:?defina DELIVERY_DB_IMAGE=delivery-db:<versão>}
+    pull_policy: never
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["/usr/local/bin/backup-loop.sh"]
+    init: true
+    depends_on:
+      db: { condition: service_healthy }
+    secrets:
+      - { source: pgbackrest_repo, target: /etc/pgbackrest/conf.d/repo.conf }
+    volumes:
+      - pgdata:/var/lib/postgresql/data:ro
+      - pgsocket:/var/run/postgresql
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/backup-health.sh"]
+      interval: 60s
+      timeout: 10s
+      start_period: 10m
+      start_interval: 5s
+      retries: 3
 
   # Roda as migrations e sai. A API só sobe depois que ele termina com sucesso.
   migrate:
@@ -57,6 +98,7 @@ services:
       DELIVERY_COOKIE_SECURE: "1"
       DELIVERY_COOKIE_NAME: "__Host-session"
       DELIVERY_ALLOWED_ORIGINS: ${DELIVERY_ALLOWED_ORIGINS:?defina a origem https:// do painel}
+      DELIVERY_TRUSTED_PROXY: 172.30.250.10 # o serviço web, com endereço fixo na rede abaixo
       DELIVERY_OSRM_URL: ${DELIVERY_OSRM_URL:-}
       DELIVERY_SOLVER_URL: ${DELIVERY_SOLVER_URL:-}
       DELIVERY_SOLVER_TOKEN: ${DELIVERY_SOLVER_TOKEN:-}
@@ -70,8 +112,32 @@ services:
     pids_limit: 256
     stop_grace_period: 15s # a API encerra conexões em até 10 s ao receber SIGTERM
     ports:
-      # Só nesta máquina: quem atende a internet (HTTPS) é o proxy reverso.
+      # Só nesta máquina, para conferência: quem atende a internet é o serviço web.
       - "127.0.0.1:${DELIVERY_API_PORT:-8080}:8080"
+
+  web:
+    image: ${DELIVERY_WEB_IMAGE:?defina DELIVERY_WEB_IMAGE=delivery-web:<commit>}
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      DELIVERY_SITE: ${DELIVERY_SITE:?defina o domínio do painel}
+      DELIVERY_CADDY_EXTRA: ${DELIVERY_CADDY_EXTRA:-}
+    depends_on:
+      api: { condition: service_healthy }
+    networks:
+      default: { ipv4_address: 172.30.250.10 }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 128
+    volumes:
+      - caddy-data:/data # certificados: sem este volume, cada reinício pediria outro
+      - caddy-config:/config
+    ports:
+      # Só IPv4: por IPv6 o Docker trocaria o endereço de todos pelo dele e o limite de login seria coletivo.
+      - "${DELIVERY_WEB_BIND:-0.0.0.0}:${DELIVERY_HTTP_PORT:-80}:8080"
+      - "${DELIVERY_WEB_BIND:-0.0.0.0}:${DELIVERY_HTTPS_PORT:-443}:8443"
 
   solver:
     # Mesmo commit da API. Sem a variável, só o perfil "rotas" falha ("No such image"); nunca baixa de fora.
@@ -114,9 +180,19 @@ secrets:
   postgres_admin_password: { file: ./secrets/postgres_admin_password }
   migrator_password: { file: ./secrets/migrator_password }
   app_password: { file: ./secrets/app_password }
+  pgbackrest_repo: { file: ./secrets/pgbackrest_repo }
+
+networks:
+  default:
+    ipam:
+      # Endereços automáticos só na metade de cima: ninguém ocupa por acaso o do proxy (172.30.250.10).
+      config: [{ subnet: 172.30.250.0/24, ip_range: 172.30.250.128/25 }]
 
 volumes:
   pgdata:
+  pgsocket:
+  caddy-data:
+  caddy-config:
   # Mapa preparado antes por deploy/osrm/preparar-mapa.ps1. Externo: o compose não cria vazio nem apaga.
   osrm-data:
     name: delivery-osrm-data

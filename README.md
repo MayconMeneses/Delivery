@@ -116,8 +116,11 @@ Testes do frontend: `npm test`; checagem de tipos: `npm run typecheck`.
 ## Imagens de produção
 
 ```powershell
-pwsh -File deploy/prod/build.ps1                                # imagem delivery-api:<commit> (recusa alterações não commitadas)
-pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<commit>   # ensaio da pilha de produção nesta máquina
+pwsh -File deploy/prod/build.ps1   # monta as imagens e mostra as etiquetas (recusa alterações não commitadas)
+# ensaio da pilha: HTTPS com certificado próprio, painel, API, backup e travas
+pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<versão> -WebImage delivery-web:<versão> -DbImage delivery-db:<versão>
+# ensaio de desastre: mata o banco, apaga os dados e restaura do backup criptografado
+pwsh -File deploy/prod/backup-drill.ps1 -Image delivery-api:<versão> -WebImage delivery-web:<versão> -DbImage delivery-db:<versão>
 ```
 
 Fora de localhost a API não sobe com configuração insegura: cookie sem `Secure`/`__Host-`, origem sem `https://` ou senha de desenvolvimento no banco.

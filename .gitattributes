@@ -1,2 +1,6 @@
 # Scripts que rodam em Linux (contêineres): sempre LF, mesmo com core.autocrlf no Windows.
 *.sh text eol=lf
+# Rodam no Linux, dentro das imagens.
+deploy/prod/**/*.sh text eol=lf
+deploy/prod/web/Caddyfile text eol=lf
+deploy/prod/db/* text eol=lf
