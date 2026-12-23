@@ -1,4 +1,4 @@
-﻿# Monta a imagem de produção da API: delivery-api:<versão>.
+﻿# Monta as imagens de produção: delivery-api:<versão> e delivery-solver:<versão> (motor de rotas).
 # A versão é o commit atual (curto); com alterações não commitadas o build é recusado, para que
 # a imagem no ar sempre corresponda a um commit do repositório (artefato revisado, M6).
 #
@@ -29,9 +29,15 @@ try {
     Remove-Item Env:CGO_ENABLED, Env:GOOS, Env:GOARCH
   }
 
-  docker build -f deploy/prod/api.Dockerfile -t "delivery-api:$version" deploy/prod
-  if ($LASTEXITCODE -ne 0) { throw 'docker build falhou' }
+  # O rótulo guarda o commit dentro da imagem: a etiqueta pode ser trocada, ele não.
+  $label = "org.opencontainers.image.revision=$version"
+  docker build -f deploy/prod/api.Dockerfile --label $label -t "delivery-api:$version" deploy/prod
+  if ($LASTEXITCODE -ne 0) { throw 'docker build da API falhou' }
+  # Sem o cache das dependências, este baixa a base Python e o OR-Tools (fixados por digest e hash).
+  docker build --label $label -t "delivery-solver:$version" solver
+  if ($LASTEXITCODE -ne 0) { throw 'docker build do motor de rotas falhou' }
   "imagem: delivery-api:$version"
+  "imagem: delivery-solver:$version"
 } finally {
   Pop-Location
 }

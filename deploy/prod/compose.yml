@@ -1,7 +1,7 @@
 # Ambiente de produção.
 #
 # Antes de subir:
-#   1. pwsh -File deploy/prod/build.ps1            -> imagem delivery-api:<commit>
+#   1. pwsh -File deploy/prod/build.ps1            -> imagens delivery-api:<commit> e delivery-solver:<commit>
 #   2. secrets/ com três arquivos (fora do git, uma senha forte em cada, 20+ caracteres):
 #        postgres_admin_password, migrator_password, app_password
 #   3. prod.local.env a partir de prod.env.example (fora do git), com as mesmas senhas nas DSNs
@@ -74,7 +74,9 @@ services:
       - "127.0.0.1:${DELIVERY_API_PORT:-8080}:8080"
 
   solver:
-    image: delivery-solver:dev # TODO M6: etiquetar por commit, como a API
+    # Mesmo commit da API. Sem a variável, só o perfil "rotas" falha ("No such image"); nunca baixa de fora.
+    image: ${DELIVERY_SOLVER_IMAGE:-delivery-solver:defina-DELIVERY_SOLVER_IMAGE}
+    pull_policy: never
     profiles: [rotas]
     restart: unless-stopped
     environment:
@@ -88,6 +90,12 @@ services:
     mem_limit: 768m
     memswap_limit: 768m
     pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8091/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s # carrega o OR-Tools antes de escutar
+      retries: 3
 
   osrm:
     image: ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
@@ -109,4 +117,7 @@ secrets:
 
 volumes:
   pgdata:
+  # Mapa preparado antes por deploy/osrm/preparar-mapa.ps1. Externo: o compose não cria vazio nem apaga.
   osrm-data:
+    name: delivery-osrm-data
+    external: true

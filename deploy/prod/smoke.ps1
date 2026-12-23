@@ -4,8 +4,10 @@
 # trava de produção (configuração insegura não sobe), a imagem sem root e o cadastro do primeiro
 # estabelecimento com login do dono.
 #
-# Uso (na raiz do projeto, depois de deploy/prod/build.ps1): pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<versão>
-param([Parameter(Mandatory)][string]$Image, [int]$Port = 18080)
+# Uso (na raiz do projeto, depois de deploy/prod/build.ps1): pwsh -File deploy/prod/smoke.ps1 -Image delivery-api:<versão> [-SolverImage delivery-solver:<versão>]
+# Com -SolverImage, sobe também o perfil "rotas" (motor e OSRM; precisa do volume delivery-osrm-data, só leitura)
+# e planeja uma rota de verdade em Croatá pela API, com o motor ligado e depois com ele parado.
+param([Parameter(Mandatory)][string]$Image, [string]$SolverImage, [int]$Port = 18080)
 $ErrorActionPreference = 'Stop'
 $project = 'delivery-prodtest'
 # Sem arquivo de segredo: as senhas de teste ficam só na memória deste processo e chegam ao Docker
@@ -24,6 +26,8 @@ function New-Secret { -join ((1..32) | ForEach-Object { [char[]]'abcdefghijkmnop
 $results = [System.Collections.Generic.List[object]]::new()
 function Check([string]$name, [bool]$ok, [string]$detail) { $results.Add([pscustomobject]@{ Verificação = $name; Estado = $(if ($ok) { 'PASS' } else { 'FAIL' }); Detalhe = $detail }) }
 $compose = @('compose', '-p', $project, '-f', (Join-Path $PSScriptRoot 'compose.yml'), '-f', $override)
+if ($SolverImage) { $compose += @('--profile', 'rotas') }
+$expected = $SolverImage ? 23 : 16
 
 try {
   $mig = New-Secret; $app = New-Secret
@@ -33,6 +37,10 @@ try {
   $env:DELIVERY_APP_DSN = "postgres://delivery_app:$app@db:5432/delivery?sslmode=disable"
   $env:DELIVERY_ALLOWED_ORIGINS = 'https://painel.teste.invalid'
   $env:DELIVERY_API_PORT = "$Port"
+  if ($SolverImage) {
+    $env:DELIVERY_SOLVER_IMAGE = $SolverImage; $env:DELIVERY_SOLVER_TOKEN = New-Secret
+    $env:DELIVERY_SOLVER_URL = 'http://solver:8091'; $env:DELIVERY_OSRM_URL = 'http://osrm:5000'
+  } else { Remove-Item Env:DELIVERY_SOLVER_IMAGE, Env:DELIVERY_SOLVER_TOKEN, Env:DELIVERY_SOLVER_URL, Env:DELIVERY_OSRM_URL -ErrorAction SilentlyContinue }
 
   $t0 = Get-Date
   docker @compose up -d --wait
@@ -71,11 +79,50 @@ try {
     -Headers ($base + @{ Cookie = ($cookie -split ';')[0] }) `
     -Body (@{ current_password = $ownerPw; new_password = $newPw } | ConvertTo-Json) -SkipHttpErrorCheck
   $codes = foreach ($pw in $ownerPw, $newPw) {
-    (Invoke-WebRequest "http://127.0.0.1:$Port/api/v1/auth/login" -Method Post -ContentType 'application/json' -Headers $base `
-      -Body (@{ email = 'dono@ensaio.invalid'; password = $pw } | ConvertTo-Json) -SkipHttpErrorCheck).StatusCode
+    $last = Invoke-WebRequest "http://127.0.0.1:$Port/api/v1/auth/login" -Method Post -ContentType 'application/json' -Headers $base `
+      -Body (@{ email = 'dono@ensaio.invalid'; password = $pw } | ConvertTo-Json) -SkipHttpErrorCheck
+    $last.StatusCode
   }
   Check 'dono troca a senha; antiga recusada, nova entra' (($ch.StatusCode -eq 204) -and (($codes -join ',') -eq '401,200')) "$($ch.StatusCode); $($codes -join ',')"
   $ownerPw = $newPw = $null; Remove-Item Env:DELIVERY_OWNER_PASSWORD
+
+  if ($SolverImage) {
+    $session = ("$($last.Headers['Set-Cookie'])" -split ';')[0]
+    function Api([string]$method, [string]$path, $body) {
+      $r = Invoke-WebRequest "http://127.0.0.1:$Port/api/v1$path" -Method $method -ContentType 'application/json' -SkipHttpErrorCheck `
+        -Headers ($base + @{ Cookie = $session; 'Idempotency-Key' = [guid]::NewGuid().ToString() }) -Body ($body | ConvertTo-Json -Depth 5)
+      if ($r.StatusCode -ge 300) { throw "$method $path -> $($r.StatusCode): $($r.Content)" }
+      $r.Content | ConvertFrom-Json
+    }
+    $rev = docker inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' $SolverImage
+    Check 'motor: rótulo com o mesmo commit da etiqueta' ($rev -and ($SolverImage -eq "delivery-solver:$rev")) $rev
+    Check 'motor e API do mesmo commit' (($SolverImage -split ':')[1] -eq ($Image -split ':')[1]) "$SolverImage / $Image"
+    $su = docker inspect -f '{{.Config.User}}' $SolverImage
+    Check 'motor sem root' ($su -eq '65534:65534') $su
+    $ports = "$(docker port "$project-solver-1")$(docker port "$project-osrm-1")"
+    Check 'motor e OSRM sem porta publicada' ($ports -eq '') $ports
+
+    # Dados fictícios em ruas de Croatá: dois pedidos prontos e um entregador disponível.
+    Api PUT '/establishment/location' @{ lat = -4.4047; lng = -40.9108; expected_version = 0 } | Out-Null
+    $n = 0
+    foreach ($pt in @(-4.4010, -40.9080), @(-4.4080, -40.9060)) {
+      $n++
+      $cust = Api POST '/customers' @{ name = "Cliente Ensaio $n" }
+      $addr = Api POST "/customers/$($cust.id)/addresses" @{ street = "Rua Ensaio $n"; city = 'Croatá'; state = 'CE'; lat = $pt[0]; lng = $pt[1]; location_confirmed = $true }
+      $ord = Api POST '/orders' @{ customer_id = $cust.id; address_id = $addr.id; payment_method = 'pix'; items = @(@{ description = 'Item'; quantity = 1; unit_price_cents = 1000 }) }
+      Api POST "/orders/$($ord.id)/advance" @{ to = 'ready'; expected_version = $ord.version } | Out-Null
+    }
+    $cour = Api POST '/couriers' @{ name = 'Entregador Ensaio' }
+    Api POST "/couriers/$($cour.id)/status" @{ status = 'available' } | Out-Null
+
+    $plan = Api POST '/route-plans' @{}
+    $stops = @($plan.routes | ForEach-Object { $_.stops }).Count
+    Check 'rota calculada pelo motor (OR-Tools)' (($plan.status -eq 'proposed') -and ($plan.engine -eq 'or-tools-routing') -and ($stops -eq 2)) "$($plan.engine) $($plan.engine_version), $stops paradas"
+    Check 'distâncias pelas ruas (OSRM)' ($plan.estimate_method -eq 'road_network') $plan.estimate_method
+    docker stop -t 5 "$project-solver-1" | Out-Null
+    $plan = Api POST '/route-plans' @{}
+    Check 'motor parado: a rota sai pela reserva' (($plan.status -eq 'proposed') -and ($plan.engine -eq 'go-insertion-relocate')) $plan.engine
+  }
 
   $rls = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='app' and c.relkind='r' and c.relname<>'goose_db_version' and not (c.relrowsecurity and c.relforcerowsecurity)"
   Check 'RLS forçado em todas as tabelas' ($rls -eq '0') "tabelas sem RLS: $rls"
@@ -109,4 +156,4 @@ try {
   Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 }
 $results | Format-Table -AutoSize -Wrap | Out-String -Width 200
-if ($results.Estado -contains 'FAIL' -or $results.Count -lt 16) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }
+if ($results.Estado -contains 'FAIL' -or $results.Count -lt $expected) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }
