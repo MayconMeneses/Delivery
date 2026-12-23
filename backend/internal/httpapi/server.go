@@ -21,6 +21,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -62,6 +63,8 @@ type Config struct {
 	// RequestTimeout: prazo de cada requisição (banco travado não pode prender a API); 0 = 15 s.
 	// O canal de tempo real tem prazos próprios.
 	RequestTimeout time.Duration
+	// TrustedProxy é o endereço do proxy HTTPS. Só dele a API aceita X-Forwarded-For; vazio = de ninguém.
+	TrustedProxy netip.Addr
 }
 
 const defaultRequestTimeout = 15 * time.Second
@@ -244,12 +247,28 @@ func (s *server) token(r *http.Request) string {
 	return c.Value
 }
 
-func clientIP(r *http.Request) string {
+// clientIP é o endereço de quem fez a requisição (limite de tentativas de login). Atrás do proxy, a
+// conexão vem sempre dele: vale o último endereço de X-Forwarded-For, o único que o proxy escreveu.
+// De qualquer outra origem o cabeçalho é ignorado, porque o próprio cliente pode inventá-lo.
+func (s *server) clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	peer, err := netip.ParseAddr(host)
+	if err != nil || !s.cfg.TrustedProxy.IsValid() || peer.Unmap() != s.cfg.TrustedProxy.Unmap() {
+		return host
+	}
+	xff := r.Header.Values("X-Forwarded-For")
+	if len(xff) == 0 {
+		return host
+	}
+	parts := strings.Split(xff[len(xff)-1], ",")
+	ip, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1]))
+	if err != nil {
+		return host
+	}
+	return ip.Unmap().WithZone("").String()
 }
 
 type txFn func(ctx context.Context, tx pgx.Tx, p auth.Principal) (any, error)

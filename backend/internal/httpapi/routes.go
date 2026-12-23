@@ -141,7 +141,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.cfg.Auth.Login(r.Context(), auth.LoginInput{
-		Email: in.Email, Password: in.Password, TenantID: in.TenantID, IP: clientIP(r), UserAgent: r.UserAgent(),
+		Email: in.Email, Password: in.Password, TenantID: in.TenantID, IP: s.clientIP(r), UserAgent: r.UserAgent(),
 	})
 	if err != nil {
 		s.fail(w, r, err)

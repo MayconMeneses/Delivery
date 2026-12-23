@@ -5,6 +5,7 @@
 //	DELIVERY_COOKIE_SECURE    "1" para cookie Secure (obrigatório fora de localhost)
 //	DELIVERY_COOKIE_NAME      padrão "session"; com Secure use "__Host-session"
 //	DELIVERY_ALLOWED_ORIGINS  origens do painel separadas por vírgula
+//	DELIVERY_TRUSTED_PROXY    IP do proxy HTTPS (opcional; só dele vale o X-Forwarded-For)
 //	DELIVERY_OSRM_URL         OSRM interno (opcional; sem ele, distâncias estimadas em linha reta)
 //	DELIVERY_SOLVER_URL     serviço interno de rotas (opcional; sem ele, usa a heurística própria)
 //	DELIVERY_SOLVER_TOKEN     segredo compartilhado com o serviço de rotas (32+ caracteres)
@@ -17,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -66,6 +68,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	var proxy netip.Addr
+	if v := os.Getenv("DELIVERY_TRUSTED_PROXY"); v != "" {
+		var err error
+		if proxy, err = netip.ParseAddr(v); err != nil {
+			log.Error("DELIVERY_TRUSTED_PROXY não é um endereço IP")
+			os.Exit(1)
+		}
+	}
+
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	pool, err := pgxpool.New(ctx, dsn)
@@ -107,6 +118,7 @@ func main() {
 		OpenAPI:        api.OpenAPI,
 		Logger:         log,
 		Live:           hub,
+		TrustedProxy:   proxy,
 		// Rastreamento do entregador (D-09): só com DELIVERY_TRACKING_ENABLED=1.
 		Tracking: os.Getenv("DELIVERY_TRACKING_ENABLED") == "1",
 	})
