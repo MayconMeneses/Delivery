@@ -38,13 +38,19 @@ async function logout() {
       <RouterLink :to="{ name: 'panel' }">Pedidos</RouterLink>
       <RouterLink :to="{ name: 'finance' }">Financeiro</RouterLink>
     </nav>
-    <button class="btn-link" type="button" @click="logout">Sair</button>
+    <div class="account">
+      <RouterLink :to="{ name: 'password' }">Senha</RouterLink>
+      <button class="btn-link" type="button" @click="logout">Sair</button>
+    </div>
   </header>
   <SubscriptionBanner />
 </template>
 
 <style scoped>
-.nav { display: flex; gap: .9rem; margin-left: auto; margin-right: 1rem; }
+.topbar { flex-wrap: wrap; row-gap: .25rem; }
+.nav { display: flex; gap: .9rem; margin-left: auto; }
+.account { display: flex; align-items: center; gap: .75rem; margin-left: auto; }
+.account a, .account button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .25rem; color: #fff; }
 .nav a { font-weight: 600; color: inherit; text-decoration: none; padding: .3rem 0; border-bottom: 2px solid transparent; }
 .nav a.router-link-exact-active { border-bottom-color: #fff; }
 </style>

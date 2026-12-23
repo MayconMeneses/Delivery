@@ -19,6 +19,7 @@ var publicRoutes = map[string]bool{
 var courierRoutes = map[string]bool{
 	"GET /api/v1/me":                               true,
 	"POST /api/v1/auth/logout":                     true,
+	"POST /api/v1/auth/password":                   true, // só a própria senha
 	"POST /api/v1/sessions/{id}/revoke":            true, // só as próprias sessões (testado em auth)
 	"GET /api/v1/courier/tasks":                    true,
 	"GET /api/v1/courier/me":                       true,
@@ -38,9 +39,10 @@ var courierRoutes = map[string]bool{
 	"GET /api/v1/deliveries/{id}":                  true, // só a entrega dele; a de outro responde 404
 }
 
-// Escritas que o auditor pode fazer: só encerrar a própria sessão.
+// Escritas que o auditor pode fazer: só encerrar a própria sessão e trocar a própria senha.
 var auditorWrites = map[string]bool{
 	"POST /api/v1/auth/logout":          true,
+	"POST /api/v1/auth/password":        true,
 	"POST /api/v1/sessions/{id}/revoke": true,
 }
 

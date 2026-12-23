@@ -107,6 +107,31 @@ paths:
         default: { $ref: "#/components/responses/Problem" }
         "204": { description: Sessão revogada }
         "401": { $ref: "#/components/responses/Problem" }
+  /api/v1/auth/password:
+    post:
+      tags: [auth]
+      summary: Troca a senha do próprio usuário
+      description: |
+        Exige a senha atual. Encerra as outras sessões do usuário (em todos os estabelecimentos dele)
+        e renova o cookie da sessão atual. Senha atual errada responde 422, não 401: a sessão continua válida.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string }
+                new_password: { type: string, minLength: 10 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Senha trocada (cookie renovado) }
+        "401": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/v1/courier/tracking:
     get:
       tags: [tracking]

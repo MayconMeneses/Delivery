@@ -64,7 +64,18 @@ try {
     -Body (@{ email = 'dono@ensaio.invalid'; password = $ownerPw } | ConvertTo-Json) -SkipHttpErrorCheck
   $cookie = "$($ol.Headers['Set-Cookie'])"
   Check 'dono entra; cookie __Host- Secure HttpOnly' (($ol.StatusCode -eq 200) -and ($cookie -match '^__Host-session=') -and ($cookie -match '(?i)secure') -and ($cookie -match '(?i)httponly')) "$($ol.StatusCode)"
-  $ownerPw = $null; Remove-Item Env:DELIVERY_OWNER_PASSWORD
+  # Primeira coisa que o dono faz: trocar a senha inicial. A antiga para de valer e a nova entra.
+  $newPw = New-Secret
+  $base = @{ 'X-CSRF-Protection' = '1'; Origin = 'https://painel.teste.invalid' }
+  $ch = Invoke-WebRequest "http://127.0.0.1:$Port/api/v1/auth/password" -Method Post -ContentType 'application/json' `
+    -Headers ($base + @{ Cookie = ($cookie -split ';')[0] }) `
+    -Body (@{ current_password = $ownerPw; new_password = $newPw } | ConvertTo-Json) -SkipHttpErrorCheck
+  $codes = foreach ($pw in $ownerPw, $newPw) {
+    (Invoke-WebRequest "http://127.0.0.1:$Port/api/v1/auth/login" -Method Post -ContentType 'application/json' -Headers $base `
+      -Body (@{ email = 'dono@ensaio.invalid'; password = $pw } | ConvertTo-Json) -SkipHttpErrorCheck).StatusCode
+  }
+  Check 'dono troca a senha; antiga recusada, nova entra' (($ch.StatusCode -eq 204) -and (($codes -join ',') -eq '401,200')) "$($ch.StatusCode); $($codes -join ',')"
+  $ownerPw = $newPw = $null; Remove-Item Env:DELIVERY_OWNER_PASSWORD
 
   $rls = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc "select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='app' and c.relkind='r' and c.relname<>'goose_db_version' and not (c.relrowsecurity and c.relforcerowsecurity)"
   Check 'RLS forçado em todas as tabelas' ($rls -eq '0') "tabelas sem RLS: $rls"
@@ -98,4 +109,4 @@ try {
   Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
 }
 $results | Format-Table -AutoSize -Wrap | Out-String -Width 200
-if ($results.Estado -contains 'FAIL' -or $results.Count -lt 15) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }
+if ($results.Estado -contains 'FAIL' -or $results.Count -lt 16) { 'RESULTADO: FAIL'; exit 1 } else { 'RESULTADO: PASS' }

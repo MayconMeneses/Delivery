@@ -124,14 +124,19 @@ func emailKey(email string) string {
 // throttle conta a tentativa ANTES de verificar a senha. Assim o teto vale mesmo
 // com tentativas paralelas. O contador é gravado mesmo que a tentativa seja barrada.
 func (s *Service) throttle(ctx context.Context, email, ip string) error {
-	type lim struct {
-		key   string
-		limit int
-	}
-	keys := []lim{{emailKey(email), s.EmailLimit}}
+	keys := []throttleKey{{emailKey(email), s.EmailLimit}}
 	if ip != "" {
-		keys = append(keys, lim{"i:" + ip, s.IPLimit})
+		keys = append(keys, throttleKey{"i:" + ip, s.IPLimit})
 	}
+	return s.throttleKeys(ctx, keys)
+}
+
+type throttleKey struct {
+	key   string
+	limit int
+}
+
+func (s *Service) throttleKeys(ctx context.Context, keys []throttleKey) error {
 	names := make([]string, len(keys))
 	for i, k := range keys {
 		names[i] = k.key
@@ -170,7 +175,10 @@ func (s *Service) throttle(ctx context.Context, email, ip string) error {
 }
 
 func (s *Service) resetThrottle(ctx context.Context, email string) error {
-	k := emailKey(email)
+	return s.resetThrottleKey(ctx, emailKey(email))
+}
+
+func (s *Service) resetThrottleKey(ctx context.Context, k string) error {
 	return s.raw(ctx, map[string]string{"app.throttle_keys": k}, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE app.login_throttle SET attempts = 0 WHERE key = $1`, k)
 		return err
@@ -208,6 +216,17 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 
 		if err := setConfig(ctx, tx, "app.user_id", uid); err != nil {
 			return err
+		}
+		// A senha pode ter sido trocada desde a leitura acima. A trava segura uma troca concorrente
+		// até a sessão nova existir, e aí a troca a derruba.
+		var current bool
+		if err := tx.QueryRow(ctx,
+			`SELECT password_hash = $2 AND disabled_at IS NULL FROM app.users WHERE id = $1 FOR SHARE`, uid, hash).
+			Scan(&current); err != nil {
+			return apperr.FromDB(err)
+		}
+		if !current {
+			return errBadCredentials
 		}
 		rows, err := tx.Query(ctx,
 			`SELECT tenant_id::text, role FROM app.memberships WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at`, uid)
@@ -291,32 +310,52 @@ func (s *Service) InSessionAny(ctx context.Context, token string, actions []acce
 	if len(actions) == 0 {
 		return apperr.New(apperr.ErrForbidden, "nenhuma ação declarada")
 	}
-	if token == "" {
-		return apperr.New(apperr.ErrUnauthenticated, "sessão ausente")
-	}
-	h := HashToken(token)
 	tx, err := s.Pool.BeginTx(ctx, pgx.TxOptions{})
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 
-	if err := setConfig(ctx, tx, "app.session_token_hash", h); err != nil {
-		return err
-	}
-	var p Principal
-	err = tx.QueryRow(ctx, `SELECT id::text, tenant_id::text, user_id::text FROM app.sessions WHERE token_hash = $1`, h).
-		Scan(&p.SessionID, &p.TenantID, &p.UserID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return apperr.New(apperr.ErrUnauthenticated, "sessão inválida")
-	}
+	p, err := sessionPrincipal(ctx, tx, token)
 	if err != nil {
 		return err
+	}
+	allowed := false
+	for _, a := range actions {
+		allowed = allowed || access.Can(p.Role, a)
+	}
+	if !allowed {
+		return apperr.New(apperr.ErrForbidden, "perfil %s sem permissão para %v", p.Role, actions)
+	}
+	if err := fn(ctx, tx, p); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// sessionPrincipal valida a sessão do token, põe o tenant e o usuário dela no contexto da
+// transação e trava a sessão e o vínculo.
+func sessionPrincipal(ctx context.Context, tx pgx.Tx, token string) (Principal, error) {
+	if token == "" {
+		return Principal{}, apperr.New(apperr.ErrUnauthenticated, "sessão ausente")
+	}
+	h := HashToken(token)
+	if err := setConfig(ctx, tx, "app.session_token_hash", h); err != nil {
+		return Principal{}, err
+	}
+	var p Principal
+	err := tx.QueryRow(ctx, `SELECT id::text, tenant_id::text, user_id::text FROM app.sessions WHERE token_hash = $1`, h).
+		Scan(&p.SessionID, &p.TenantID, &p.UserID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Principal{}, apperr.New(apperr.ErrUnauthenticated, "sessão inválida")
+	}
+	if err != nil {
+		return Principal{}, err
 	}
 	if _, err := tx.Exec(ctx,
 		`SELECT set_config('app.tenant_id', $1, true), set_config('app.user_id', $2, true), set_config('app.session_token_hash', '', true)`,
 		p.TenantID, p.UserID); err != nil {
-		return err
+		return Principal{}, err
 	}
 
 	// Trava compartilhada: serializa com revogação da sessão e do vínculo.
@@ -330,24 +369,14 @@ func (s *Service) InSessionAny(ctx context.Context, token string, actions []acce
 		 FOR SHARE OF s, m`, p.SessionID).Scan(&valid, &p.Role)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return apperr.New(apperr.ErrUnauthenticated, "sessão inválida")
+			return Principal{}, apperr.New(apperr.ErrUnauthenticated, "sessão inválida")
 		}
-		return apperr.FromDB(err)
+		return Principal{}, apperr.FromDB(err)
 	}
 	if !valid {
-		return apperr.New(apperr.ErrUnauthenticated, "sessão expirada ou revogada")
+		return Principal{}, apperr.New(apperr.ErrUnauthenticated, "sessão expirada ou revogada")
 	}
-	allowed := false
-	for _, a := range actions {
-		allowed = allowed || access.Can(p.Role, a)
-	}
-	if !allowed {
-		return apperr.New(apperr.ErrForbidden, "perfil %s sem permissão para %v", p.Role, actions)
-	}
-	if err := fn(ctx, tx, p); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	return p, nil
 }
 
 // Logout revoga a própria sessão.

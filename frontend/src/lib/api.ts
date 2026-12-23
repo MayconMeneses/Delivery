@@ -271,6 +271,8 @@ export const api = {
   login: (email: string, password: string) =>
     request<{ role: Role; tenant_id: string; user_id: string }>('POST', '/api/v1/auth/login', { email, password }),
   logout: () => request<void>('POST', '/api/v1/auth/logout'),
+  changePassword: (current_password: string, new_password: string) =>
+    request<void>('POST', '/api/v1/auth/password', { current_password, new_password }),
   me: () => request<Me>('GET', '/api/v1/me'),
 
   searchCustomers: (q: string) => request<Customer[]>('GET', '/api/v1/customers?q=' + enc(q)),

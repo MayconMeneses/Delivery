@@ -63,6 +63,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	// Autenticação e sessões.
 	s.handle(mux, "POST", "/api/v1/auth/login", s.login)
 	s.handle(mux, "POST", "/api/v1/auth/logout", s.logout)
+	s.handle(mux, "POST", "/api/v1/auth/password", s.changePassword)
 	s.handle(mux, "GET", "/api/v1/subscription", func(w http.ResponseWriter, r *http.Request) {
 		s.query(w, r, one(access.OrdersRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
 			return billing.State(ctx, tx)
@@ -146,14 +147,37 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: s.cfg.CookieName, Value: res.Token, Path: "/", Expires: res.ExpiresAt,
-		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteStrictMode,
-	})
+	s.setSession(w, res)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"user_id": res.Principal.UserID, "tenant_id": res.Principal.TenantID,
 		"role": res.Principal.Role, "expires_at": res.ExpiresAt,
 	})
+}
+
+func (s *server) setSession(w http.ResponseWriter, res auth.LoginResult) {
+	http.SetCookie(w, &http.Cookie{
+		Name: s.cfg.CookieName, Value: res.Token, Path: "/", Expires: res.ExpiresAt,
+		HttpOnly: true, Secure: s.cfg.CookieSecure, SameSite: http.SameSiteStrictMode,
+	})
+}
+
+// changePassword troca a senha do próprio usuário e renova o cookie da sessão atual.
+func (s *server) changePassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Current string `json:"current_password"`
+		New     string `json:"new_password"`
+	}
+	if err := decode(w, r, &in); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	res, err := s.cfg.Auth.ChangePassword(r.Context(), s.token(r), in.Current, in.New)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.setSession(w, res)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *server) logout(w http.ResponseWriter, r *http.Request) {
