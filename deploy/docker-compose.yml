@@ -1,7 +1,9 @@
 # Ambiente de DESENVOLVIMENTO. Senhas fictícias, nunca usar em produção.
 services:
   db:
-    image: postgis/postgis:17-3.5
+    # A mesma imagem da produção (PostgreSQL 17.12, PostGIS 3.7); na primeira vez o compose a monta.
+    build: ./prod/db
+    image: delivery-db:dev
     container_name: delivery-db
     # Sem isto o Postgres é o PID 1 e herda o pg_isready que estoura o prazo; ao vê-lo sair
     # com código 2, acha que um processo seu quebrou e derruba todas as conexões.
@@ -14,7 +16,7 @@ services:
       - "5433:5432"
     volumes:
       - ./initdb:/docker-entrypoint-initdb.d:ro
-      - delivery-pgdata:/var/lib/postgresql/data
+      - delivery-pgdata-1712:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U delivery_admin -d delivery"]
       interval: 10s
@@ -60,6 +62,6 @@ services:
       - "127.0.0.1:8091:8091" # só este computador
 
 volumes:
-  delivery-pgdata:
+  delivery-pgdata-1712:
   osrm-data:
     name: delivery-osrm-data
