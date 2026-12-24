@@ -9,12 +9,22 @@ const PUBLIC_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg
 
 // Gera dist/sw.js (sw/serviceWorker.ts) com a lista exata de arquivos deste build.
 function serviceWorker(): Plugin {
+  let built: string[] = []
   return {
     name: 'delivery-service-worker',
     apply: 'build',
-    generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.html')).map((f) => '/' + f)
-      this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource([...PUBLIC_SHELL, ...built.sort()]) })
+    generateBundle: {
+      // Por último: o Vite ainda apaga pedaços vazios (só CSS, página sem JS), e um único arquivo
+      // inexistente na lista impediria o app inteiro de ser guardado para abrir sem rede.
+      order: 'post',
+      handler(_, bundle) {
+        built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.html'))
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource([...PUBLIC_SHELL, ...built.map((f) => '/' + f).sort()]) })
+      },
+    },
+    writeBundle(_, bundle) {
+      const missing = built.filter((f) => !(f in bundle))
+      if (missing.length) this.error(`sw.js lista arquivos que não existem: ${missing.join(', ')}`)
     },
   }
 }
@@ -27,8 +37,8 @@ export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, '.', 'DELIVERY_').DELIVERY_API_URL || 'http://127.0.0.1:8080'
   return {
     plugins: [vue(), serviceWorker()],
-    // acompanhar.html é a página do cliente (D-12), separada do painel.
-    build: { rollupOptions: { input: ['index.html', 'acompanhar.html'] } },
+    // acompanhar.html é a página do cliente (D-12), separada do painel; 404.html, a de endereço inexistente.
+    build: { rollupOptions: { input: ['index.html', 'acompanhar.html', '404.html'] } },
     server: {
       port: 5173,
       strictPort: true,

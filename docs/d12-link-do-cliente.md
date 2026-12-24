@@ -57,7 +57,7 @@
 | 4. Perguntas frequentes | não se aplica: página de situação, não de venda |
 | 5. robots.txt | OK: bloqueia tudo de propósito |
 | 6. sitemap.xml | não se aplica: página privada, `noindex` |
-| 7. 404 próprio | **falta** no site todo (já era assim): endereço inexistente devolve o painel com 200; o link inválido tem tela própria e a API responde 404 |
+| 7. 404 próprio | OK: endereço inexistente responde 404 com página própria (`frontend/404.html`), conferido no proxy de produção; o link inválido tem tela própria e a API responde 404 |
 | 8. Texto alternativo | não se aplica: sem imagens (os pontos das etapas são decorativos) |
 | 9. Medição de visitas | não se aplica: nenhuma instalada |
 | 10. Título | OK: próprio da página |

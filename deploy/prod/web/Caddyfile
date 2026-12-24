@@ -20,6 +20,19 @@ http://127.0.0.1:8081 {
 	respond "ok" 200
 }
 
+# Cabeçalhos do painel e da página 404 (no erro, o Caddy descarta os que já tinham sido postos).
+(seguranca) {
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		# Com a origem (sem o caminho): a chave do mapa é restrita por domínio no provedor.
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: https://maps.geoapify.com; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+}
+
 {$DELIVERY_SITE} {
 	header Strict-Transport-Security "max-age=31536000"
 	encode zstd gzip
@@ -36,15 +49,7 @@ http://127.0.0.1:8081 {
 
 	handle {
 		root * /srv
-		header {
-			X-Content-Type-Options nosniff
-			X-Frame-Options DENY
-			# Com a origem (sem o caminho): a chave do mapa é restrita por domínio no provedor.
-			Referrer-Policy strict-origin-when-cross-origin
-			Permissions-Policy "geolocation=(self), camera=(), microphone=()"
-			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://maps.geoapify.com; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-			-Server
-		}
+		import seguranca
 		# Arquivos com hash no nome nunca mudam; o resto é conferido a cada visita (versão nova aparece logo).
 		@hashed path /assets/*
 		handle @hashed {
@@ -53,9 +58,23 @@ http://127.0.0.1:8081 {
 		}
 		handle {
 			header Cache-Control "no-cache"
+			# Telas do painel: as rotas de frontend/src/router.ts (caddyfile.test.ts confere). Fora delas, 404.
+			@app path / /login /login/ /painel /painel/ /financeiro /financeiro/ /entregador /entregador/ /senha /senha/
+			rewrite @app /index.html
+			rewrite /acompanhar/ /acompanhar.html
 			# {path}.html: /acompanhar é a página do cliente (acompanhar.html), separada do painel.
-			try_files {path} {path}.html /index.html
+			try_files {path} {path}.html
 			file_server
 		}
+	}
+
+	# Página própria com status 404 de verdade. no-cache: um arquivo que falta não pode ficar guardado como ausente.
+	handle_errors 404 {
+		root * /srv
+		import seguranca
+		header Strict-Transport-Security "max-age=31536000"
+		header Cache-Control "no-cache"
+		rewrite * /404.html
+		file_server
 	}
 }
