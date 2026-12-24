@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { headline, isFinal, lookupOrder, orderLinkUrl, whatsappNumber, whatsappUrl } from './orderLink'
+import { headline, isFinal, lookupOrder, orderLinkUrl, refreshMs, whatsappNumber, whatsappUrl } from './orderLink'
 import { orderStatus } from './labels'
 
 const reply = (status: number, body: unknown = {}) =>
@@ -51,6 +51,11 @@ describe('link do cliente', () => {
     expect((await lookupOrder('x', reply(503))).kind).toBe('offline')
     const down = (async () => { throw new TypeError('rede') }) as unknown as typeof fetch
     expect((await lookupOrder('x', down)).kind).toBe('offline')
+  })
+
+  it('consulta mais rápido só quando pode haver mapa', () => {
+    expect(refreshMs({ store_name: 'L', status: 'ready' })).toBe(45_000)
+    expect(refreshMs({ store_name: 'L', status: 'out_for_delivery', position: null })).toBe(30_000)
   })
 
   it('tem texto para toda situação de pedido; só entregue e cancelado são fim', () => {

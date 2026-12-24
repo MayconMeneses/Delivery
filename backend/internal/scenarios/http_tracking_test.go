@@ -24,7 +24,7 @@ import (
 func newTrackingAPI(t *testing.T, on bool) *httptest.Server {
 	t.Helper()
 	svc := auth.New(appPool)
-	svc.IPLimit = 1_000_000
+	svc.IPLimit, svc.LinkLimit = 1_000_000, 1_000_000
 	srv := httptest.NewServer(httpapi.New(httpapi.Config{
 		Auth: svc, AllowedOrigins: map[string]bool{"http://painel.teste": true},
 		Health: appPool.Ping, OpenAPI: api.OpenAPI, Tracking: on,

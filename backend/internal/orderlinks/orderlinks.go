@@ -1,7 +1,7 @@
 // Package orderlinks cria, cancela e consulta o link de acompanhamento do cliente (D-12).
 //
-// Quem tem o link vê sem login; por isso a consulta devolve só o nome da loja e a situação
-// do pedido, e o código aparece uma única vez, na criação: o banco guarda só o hash.
+// Quem tem o link vê sem login; por isso a consulta devolve só o nome da loja, a situação do
+// pedido e, durante a entrega, a posição do entregador. O código aparece uma única vez, na criação: o banco guarda só o hash.
 package orderlinks
 
 import (
@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 
 	"github.com/delivery/backend/internal/audit"
 	"github.com/delivery/backend/internal/platform/apperr"
+	"github.com/delivery/backend/internal/tracking"
 )
 
 const codeBytes = 24 // 192 bits
@@ -34,7 +36,30 @@ type Created struct {
 type View struct {
 	StoreName string `json:"store_name"`
 	Status    string `json:"status"`
+	// Position: ausente = não há mapa agora (rastreamento desligado ou pedido fora da rua);
+	// null = há mapa, mas a posição não pode ser mostrada neste momento (sem dizer por quê).
+	Position json.RawMessage `json:"position,omitempty"`
 }
+
+// Position é a última posição do entregador, sem nome nem identificador.
+type Position struct {
+	Lat        float64 `json:"lat"`
+	Lng        float64 `json:"lng"`
+	AccuracyM  float64 `json:"accuracy_m"`
+	AgeSeconds int64   `json:"age_seconds"` // calculada pelo servidor
+	Fresh      bool    `json:"fresh"`
+}
+
+const (
+	// Perto do endereço de outro cliente a posição é escondida: senão o link de um pedido
+	// mostraria onde o outro mora.
+	hideNearM = 200
+	// Parada concluída sem localização conhecida: não dá para medir a distância, então espera.
+	// (Se ela ainda não foi concluída, a posição fica escondida.)
+	hideAfterStop = 5 * time.Minute
+	// Paradas já concluídas que ainda contam como "da mesma saída".
+	recentStops = 2 * time.Hour
+)
 
 var errNotFound = apperr.New(apperr.ErrNotFound, "link não encontrado")
 
@@ -108,8 +133,8 @@ func Revoke(ctx context.Context, tx pgx.Tx, actor, orderID string) (int, error) 
 }
 
 // Lookup é a consulta sem login. Código malformado, desconhecido, vencido ou cancelado devolvem
-// o mesmo erro: quem tenta adivinhar não descobre qual é o caso.
-func Lookup(ctx context.Context, pool *pgxpool.Pool, code string) (View, error) {
+// o mesmo erro: quem tenta adivinhar não descobre qual é o caso. trackingOn liga a posição (D-09).
+func Lookup(ctx context.Context, pool *pgxpool.Pool, code string, trackingOn bool) (View, error) {
 	if !validCode(code) {
 		return View{}, errNotFound
 	}
@@ -150,5 +175,55 @@ func Lookup(ctx context.Context, pool *pgxpool.Pool, code string) (View, error) 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return View{}, errNotFound
 	}
+	if err != nil || !trackingOn || v.Status != "out_for_delivery" {
+		return v, err
+	}
+	pos, err := position(ctx, tx, linkID)
+	if err != nil {
+		return View{}, err
+	}
+	v.Position, err = json.Marshal(pos)
 	return v, err
+}
+
+// position devolve a posição do entregador só durante ESTA entrega (D-09, decisão 1): recebida
+// depois da saída para ela, com ela como única a caminho, e longe das outras paradas da saída.
+// nil quando qualquer condição falha. Coordenadas com 4 casas (~11 m): basta para acompanhar.
+func position(ctx context.Context, tx pgx.Tx, linkID string) (*Position, error) {
+	var p Position
+	err := tx.QueryRow(ctx, `
+		WITH mine AS (
+		  SELECT d.id, d.courier_id, d.departed_at
+		    FROM app.order_links l JOIN app.deliveries d ON d.order_id = l.order_id
+		   WHERE l.id = $1 AND d.status = 'in_transit'),
+		last AS (
+		  SELECT p.location, p.accuracy_m, p.received_at
+		    FROM mine m JOIN app.courier_positions p ON p.courier_id = m.courier_id AND p.received_at >= m.departed_at
+		   ORDER BY p.received_at DESC LIMIT 1),
+		others AS (
+		  SELECT d.status, d.finished_at, o.addr_location AS loc
+		    FROM mine m
+		    JOIN app.deliveries d ON d.courier_id = m.courier_id AND d.id <> m.id
+		    JOIN app.orders o ON o.id = d.order_id
+		   WHERE d.status IN ('picked_up', 'in_transit')
+		      OR (d.status IN ('delivered', 'failed') AND d.finished_at > now() - make_interval(secs => $4)))
+		SELECT round(public.ST_Y(last.location::public.geometry)::numeric, 4)::float8,
+		       round(public.ST_X(last.location::public.geometry)::numeric, 4)::float8,
+		       last.accuracy_m::float8, extract(epoch FROM now() - last.received_at)::bigint,
+		       last.received_at > now() - make_interval(secs => $5)
+		  FROM last
+		 WHERE NOT EXISTS (
+		   SELECT 1 FROM others o
+		    WHERE o.status = 'in_transit'
+		       OR public.ST_DWithin(o.loc, last.location, $2 + last.accuracy_m)
+		       OR (o.loc IS NULL AND (o.finished_at IS NULL OR o.finished_at > last.received_at - make_interval(secs => $3))))`,
+		linkID, float64(hideNearM), hideAfterStop.Seconds(), recentStops.Seconds(), tracking.FreshFor.Seconds()).
+		Scan(&p.Lat, &p.Lng, &p.AccuracyM, &p.AgeSeconds, &p.Fresh)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
 }

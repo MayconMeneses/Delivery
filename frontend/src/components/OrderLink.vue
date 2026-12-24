@@ -69,7 +69,7 @@ async function copy() {
         <label :for="'link-' + orderId">Copie o endereço</label>
         <input :id="'link-' + orderId" :value="url" readonly @focus="($event.target as HTMLInputElement).select()" />
       </div>
-      <p class="muted">Mostra só o nome da loja e a situação do pedido, até 2 horas depois do fim e no máximo 48 horas.</p>
+      <p class="muted">Mostra só o nome da loja, a situação do pedido e, com a localização ligada, onde está o entregador durante a entrega. Vale até 2 horas depois do fim e no máximo 48 horas.</p>
     </template>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
     <p class="muted" role="status">{{ note }}</p>

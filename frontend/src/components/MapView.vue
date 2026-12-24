@@ -17,7 +17,8 @@ export interface MapPoint {
 }
 
 // fit: ao abrir, enquadra todos os pontos (sem passar do zoom de `view`).
-const props = defineProps<{ points: MapPoint[]; view: MapView; editable?: boolean; fit?: boolean; label: string }>()
+// follow: quando o ponto muda e sai da área visível, o mapa vai até ele (sem brigar com quem arrastou).
+const props = defineProps<{ points: MapPoint[]; view: MapView; editable?: boolean; fit?: boolean; follow?: boolean; label: string }>()
 const emit = defineEmits<{ pick: [lat: number, lng: number] }>()
 
 const el = ref<HTMLDivElement | null>(null)
@@ -71,7 +72,11 @@ onMounted(async () => {
     failed.value = e instanceof Error ? e.message : 'falha ao abrir o mapa'
   }
 })
-watch(() => props.points, draw, { deep: true })
+watch(() => props.points, () => {
+  draw()
+  const p = props.points[0]
+  if (props.follow && p && map && !map.getBounds().pad(-0.15).contains([p.lat, p.lng])) map.panTo([p.lat, p.lng])
+}, { deep: true })
 onBeforeUnmount(() => {
   map?.remove()
   map = null

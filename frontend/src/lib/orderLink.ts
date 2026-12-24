@@ -19,7 +19,9 @@ export function whatsappUrl(phone: string, storeName: string, link: string): str
   return `https://wa.me/${whatsappNumber(phone)}?text=${encodeURIComponent(text)}`
 }
 
-export interface CustomerView { store_name: string; status: string }
+export interface CourierPosition { lat: number; lng: number; accuracy_m: number; age_seconds: number; fresh: boolean }
+/** position ausente: não há mapa agora; null: há mapa, mas a posição não pode ser mostrada neste momento. */
+export interface CustomerView { store_name: string; status: string; position?: CourierPosition | null }
 
 export type LookupResult =
   | { kind: 'ok'; view: CustomerView }
@@ -59,6 +61,11 @@ export const headline: Record<string, string> = {
   delivered: 'Pedido entregue',
   delivery_failed: 'A entrega não foi concluída',
   cancelled: 'Pedido cancelado',
+}
+
+/** Com o entregador na rua, consulta no ritmo em que o celular dele envia. */
+export function refreshMs(v: CustomerView | null): number {
+  return v?.position !== undefined ? 30_000 : 45_000
 }
 
 /** Depois disso nada muda: a página para de consultar. */

@@ -186,7 +186,8 @@ onBeforeUnmount(() => {
       </div>
       <p class="muted">
         A localização só é enviada da saída para uma entrega até a última conclusão, para a loja ver quem está na rua
-        e planejar a rota a partir de onde você está. Só funciona com esta tela aberta.
+        e planejar a rota a partir de onde você está. O cliente que recebeu o link do pedido também vê onde você está
+        no mapa, sem seu nome, só enquanto a entrega dele é a única a caminho. Só funciona com esta tela aberta.
       </p>
     </div>
     <MyTrail v-if="tracking?.enabled && showTrail" />

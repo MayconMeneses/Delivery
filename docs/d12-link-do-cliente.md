@@ -1,6 +1,6 @@
 # D-12: link de acompanhamento para o cliente
 
-**Situação:** decidido em 2026-12-24. Parte 1 (situação do pedido) implementada; parte 2 (posição no mapa) ainda não.
+**Situação:** decidido em 2026-12-24. Partes 1 (situação do pedido) e 2 (posição no mapa) implementadas. A posição segue desligada por padrão: em produção, só depois da análise com advogado.
 
 ## O que já está decidido
 - D-09, decisão 1: link **por pedido**, que **expira** e mostra a posição do entregador **só durante aquela entrega**.
@@ -35,6 +35,19 @@
 - Gera e cancela quem pode criar pedido (proprietário, gerente, despachante e atendente).
 - "Cancelar links enviados" aparece mesmo depois de recarregar o painel ou em outro computador.
 
+## Como ficou (parte 2: posição no mapa)
+- Só com `DELIVERY_TRACKING_ENABLED` ligado e o pedido a caminho. Desligado, a página não fala em mapa.
+- **Um cliente não pode descobrir onde o outro mora.** O servidor só manda a posição quando todas valem:
+  - foi recebida depois da saída para esta entrega;
+  - esta é a única entrega a caminho do entregador (se ele marcar saída de várias juntas, ninguém vê o mapa até sobrar uma);
+  - o ponto está a mais de 200 m (mais a margem do GPS) do endereço das outras paradas dele: as que ainda leva e as concluídas nas últimas 2 horas;
+  - se outra parada não tem localização conhecida, ela já foi concluída há mais de 5 minutos.
+- Fora disso a página diz que o mapa aparece quando o entregador estiver a caminho só daquela entrega, sem explicar o motivo.
+- Vai só latitude, longitude (4 casas, ~11 m), precisão e idade. Sem nome do entregador, sem trajeto e sem marcar o endereço do cliente.
+- Posição com mais de 2 minutos aparece esmaecida e com aviso. Entregue, a posição some na hora.
+- O aviso na tela do entregador agora diz que o cliente com o link também o vê.
+- O mapa de fundo vem da Geoapify: o aparelho do cliente pede as imagens a ela (que recebe o IP e a região vista). O código do link não vai junto. **Para a análise com advogado.** O domínio de produção precisa estar autorizado na chave do mapa; origem não autorizada recebe 401 e o fundo fica cinza (confirmado nos testes).
+
 ## Conferência da página do cliente (20 itens de site, 2026-12-24)
 | Item | Estado |
 |---|---|
@@ -56,5 +69,5 @@
 | 16. Celular | parcial: 320 e 360 px emulados, sem rolagem lateral em 320; aparelho real e telas largas **não verificados** |
 | 17. Acessibilidade | parcial: contraste dos textos calculado (mínimo 5,1:1), etapas e avisos marcados para leitor de tela; Lighthouse e leitor de tela **não verificados** |
 | 18. Formulários | não se aplica: não há |
-| 19. Links quebrados | não se aplica: a página não tem links |
-| 20. Desempenho | parcial: cerca de 31 kB comprimidos; Core Web Vitals **não medidos** |
+| 19. Links quebrados | só os créditos do mapa, exigidos pelo provedor; destino **não verificado** |
+| 20. Desempenho | parcial: cerca de 35 kB comprimidos; com o mapa na tela, mais ~51 kB e as imagens; Core Web Vitals **não medidos** |

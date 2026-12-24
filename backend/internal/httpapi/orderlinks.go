@@ -41,7 +41,7 @@ func (s *server) publicOrderStatus(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	v, err := orderlinks.Lookup(r.Context(), s.cfg.Auth.Pool, in.Code)
+	v, err := orderlinks.Lookup(r.Context(), s.cfg.Auth.Pool, in.Code, s.cfg.Tracking)
 	if errors.Is(err, apperr.ErrNotFound) {
 		if terr := s.cfg.Auth.CountLinkMiss(r.Context(), s.clientIP(r)); terr != nil {
 			err = terr

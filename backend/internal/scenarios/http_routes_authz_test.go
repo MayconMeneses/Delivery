@@ -13,7 +13,7 @@ var publicRoutes = map[string]bool{
 	"GET /healthz":                     true,
 	"GET /api/v1/openapi.yaml":         true,
 	"POST /api/v1/auth/login":          true,
-	"POST /api/v1/public/order-status": true, // link do cliente (D-12): só loja e situação, com o código
+	"POST /api/v1/public/order-status": true, // link do cliente (D-12): só com o código do link
 }
 
 // Rotas que o entregador pode usar (o resto deve responder 403 para ele).

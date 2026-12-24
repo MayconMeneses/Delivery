@@ -655,6 +655,22 @@ paths:
                 properties:
                   store_name: { type: string }
                   status: { type: string, enum: [received, preparing, ready, out_for_delivery, delivered, delivery_failed, cancelled] }
+                  position:
+                    description: |
+                      Última posição do entregador, só durante esta entrega (D-09). Ausente: não há mapa agora
+                      (rastreamento desligado ou pedido fora da rua). null: há mapa, mas a posição não pode ser
+                      mostrada neste momento (sem posição, com outra entrega a caminho ou perto de outro cliente).
+                    oneOf:
+                      - type: "null"
+                      - type: object
+                        additionalProperties: false
+                        required: [lat, lng, accuracy_m, age_seconds, fresh]
+                        properties:
+                          lat: { type: number }
+                          lng: { type: number }
+                          accuracy_m: { type: number }
+                          age_seconds: { type: integer }
+                          fresh: { type: boolean }
         "404": { $ref: "#/components/responses/Problem" }
         "429": { $ref: "#/components/responses/RateLimited" }
 
