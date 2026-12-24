@@ -41,7 +41,7 @@
   - foi recebida depois da saída para esta entrega;
   - esta é a única entrega a caminho do entregador (se ele marcar saída de várias juntas, ninguém vê o mapa até sobrar uma);
   - o ponto está a mais de 200 m (mais a margem do GPS) do endereço das outras paradas dele: as que ainda leva e as concluídas nas últimas 2 horas;
-  - se outra parada não tem localização conhecida, ela já foi concluída há mais de 5 minutos.
+  - se outra parada não tem localização **confirmada** (sem ponto ou só aproximada, que pode estar longe da porta), ela já foi concluída há mais de 5 minutos.
 - Fora disso a página diz que o mapa aparece quando o entregador estiver a caminho só daquela entrega, sem explicar o motivo.
 - Vai só latitude, longitude (4 casas, ~11 m), precisão e idade. Sem nome do entregador, sem trajeto e sem marcar o endereço do cliente.
 - Posição com mais de 2 minutos aparece esmaecida e com aviso. Entregue, a posição some na hora.

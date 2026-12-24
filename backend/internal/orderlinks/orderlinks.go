@@ -54,7 +54,8 @@ const (
 	// Perto do endereço de outro cliente a posição é escondida: senão o link de um pedido
 	// mostraria onde o outro mora.
 	hideNearM = 200
-	// Parada concluída sem localização conhecida: não dá para medir a distância, então espera.
+	// Só localização confirmada serve de medida: a aproximada pode estar longe da porta de verdade.
+	// Parada concluída sem localização confirmada: não dá para medir a distância, então espera.
 	// (Se ela ainda não foi concluída, a posição fica escondida.)
 	hideAfterStop = 5 * time.Minute
 	// Paradas já concluídas que ainda contam como "da mesma saída".
@@ -201,7 +202,8 @@ func position(ctx context.Context, tx pgx.Tx, linkID string) (*Position, error) 
 		    FROM mine m JOIN app.courier_positions p ON p.courier_id = m.courier_id AND p.received_at >= m.departed_at
 		   ORDER BY p.received_at DESC LIMIT 1),
 		others AS (
-		  SELECT d.status, d.finished_at, o.addr_location AS loc
+		  SELECT d.status, d.finished_at,
+		         CASE WHEN o.addr_quality = 'confirmed_manual' THEN o.addr_location END AS loc
 		    FROM mine m
 		    JOIN app.deliveries d ON d.courier_id = m.courier_id AND d.id <> m.id
 		    JOIN app.orders o ON o.id = d.order_id

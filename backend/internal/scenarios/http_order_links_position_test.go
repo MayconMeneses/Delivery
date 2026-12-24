@@ -161,6 +161,18 @@ func TestOrderLinkPosition(t *testing.T) {
 	setFinished(other.ID, 6)
 	want(link, "visível", "parada sem localização concluída há 6 minutos")
 
+	// Localização só aproximada não serve de medida: a porta de verdade pode ser onde ele está.
+	setLocated(true)
+	must(t, f, func(ctx context.Context, tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE app.orders SET addr_quality = 'approximate' WHERE id = $1`, otherOrder.ID)
+		return err
+	})
+	place(otherLat+0.0072, otherLng) // ~800 m do ponto guardado
+	setFinished(other.ID, 1)
+	want(link, "null", "parada de localização aproximada concluída há 1 minuto")
+	setFinished(other.ID, 6)
+	want(link, "visível", "parada de localização aproximada concluída há 6 minutos")
+
 	expect(t, owner.do("POST", "/api/v1/orders/"+mine.OrderID+"/links/revoke", nil, "", nil), 200, "cancelar link")
 	expect(t, openLink(anon, link), 404, "link cancelado não mostra mais posição")
 }
