@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $project = 'delivery-prodtest'
 . "$PSScriptRoot/ensaio.ps1" # senhas só em memória, Check, $compose
 if ($SolverImage) { $compose += @('--profile', 'rotas') }
-$expected = $SolverImage ? 31 : 24
+$expected = $SolverImage ? 33 : 26
 
 try {
   Set-EnsaioEnv -Image $Image -WebImage $WebImage -DbImage $DbImage -ApiPort $Port -HttpPort $HttpPort -HttpsPort $HttpsPort
