@@ -33,3 +33,28 @@
 - **Entrega não realizada não conta como fim**, porque a loja ainda vai resolver: vale só o teto de 48 horas.
 - Limite de 30 links que não abrem por endereço a cada 15 minutos, em contador separado do login. Link bom nunca é barrado.
 - Gera e cancela quem pode criar pedido (proprietário, gerente, despachante e atendente).
+- "Cancelar links enviados" aparece mesmo depois de recarregar o painel ou em outro computador.
+
+## Conferência da página do cliente (20 itens de site, 2026-12-24)
+| Item | Estado |
+|---|---|
+| 1. Política de privacidade | **falta**: depende do texto do dono (com o advogado) |
+| 2. Termos de uso | **falta**: idem |
+| 3. Ação principal clara | OK: uma por tela ("Atualizar agora" ou "Tentar de novo") |
+| 4. Perguntas frequentes | não se aplica: página de situação, não de venda |
+| 5. robots.txt | OK: bloqueia tudo de propósito |
+| 6. sitemap.xml | não se aplica: página privada, `noindex` |
+| 7. 404 próprio | **falta** no site todo (já era assim): endereço inexistente devolve o painel com 200; o link inválido tem tela própria e a API responde 404 |
+| 8. Texto alternativo | não se aplica: sem imagens (os pontos das etapas são decorativos) |
+| 9. Medição de visitas | não se aplica: nenhuma instalada |
+| 10. Título | OK: próprio da página |
+| 11. Descrição | OK: própria da página |
+| 12. Compartilhamento | parcial: título e descrição sem dado do pedido; sem imagem; prévia real no WhatsApp **não verificada** |
+| 13. Ícone | parcial: SVG da aba; sem ícone de atalho, de propósito (não é app para o cliente) |
+| 14. Endereço canônico | não se aplica: `noindex` |
+| 15. Cookies | não se aplica: a página não usa cookie |
+| 16. Celular | parcial: 320 e 360 px emulados, sem rolagem lateral em 320; aparelho real e telas largas **não verificados** |
+| 17. Acessibilidade | parcial: contraste dos textos calculado (mínimo 5,1:1), etapas e avisos marcados para leitor de tela; Lighthouse e leitor de tela **não verificados** |
+| 18. Formulários | não se aplica: não há |
+| 19. Links quebrados | não se aplica: a página não tem links |
+| 20. Desempenho | parcial: cerca de 31 kB comprimidos; Core Web Vitals **não medidos** |

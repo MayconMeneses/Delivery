@@ -33,9 +33,12 @@ const create = () => run(async () => {
   link.value = await api.createOrderLink(props.orderId)
 })
 const revoke = () => run(async () => {
-  await api.revokeOrderLinks(props.orderId)
+  const { revoked } = await api.revokeOrderLinks(props.orderId)
   link.value = null
-  note.value = 'Links deste pedido cancelados. Quem abrir verá que o link não está mais disponível.'
+  manual.value = false
+  note.value = revoked
+    ? 'Links deste pedido cancelados. Quem abrir verá que o link não está mais disponível.'
+    : 'Este pedido não tinha link valendo.'
 })
 async function copy() {
   error.value = note.value = ''
@@ -50,9 +53,11 @@ async function copy() {
 
 <template>
   <div class="link">
-    <button v-if="!link" class="btn-link" type="button" :disabled="busy" @click="create">
-      {{ busy ? 'Gerando link…' : 'Link para o cliente' }}
-    </button>
+    <!-- Cancelar aparece mesmo sem link na memória: ele pode ter sido enviado antes ou por outra pessoa. -->
+    <div v-if="!link" class="row">
+      <button class="btn-link" type="button" :disabled="busy" @click="create">Link para o cliente</button>
+      <button class="btn-link" type="button" :disabled="busy" @click="revoke">Cancelar links enviados</button>
+    </div>
     <template v-else>
       <div class="row">
         <a class="btn" :href="whatsapp" target="_blank" rel="noopener noreferrer">Enviar no WhatsApp</a>
@@ -64,7 +69,7 @@ async function copy() {
         <label :for="'link-' + orderId">Copie o endereço</label>
         <input :id="'link-' + orderId" :value="url" readonly @focus="($event.target as HTMLInputElement).select()" />
       </div>
-      <p class="muted">Mostra só o nome da loja e a situação do pedido, até 2 horas depois do fim.</p>
+      <p class="muted">Mostra só o nome da loja e a situação do pedido, até 2 horas depois do fim e no máximo 48 horas.</p>
     </template>
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
     <p class="muted" role="status">{{ note }}</p>
