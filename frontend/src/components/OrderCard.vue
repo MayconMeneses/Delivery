@@ -89,6 +89,9 @@ function cancel() {
         {{ label(paymentMethod, o.payment_method) }}
         <span v-if="o.address.quality !== 'confirmed_manual'" class="warn"> · localização não confirmada</span>
       </div>
+      <div class="muted">
+        Taxa {{ formatCents(o.delivery_fee_cents) }}<template v-if="o.suggested_fee_cents !== null && o.suggested_fee_cents !== o.delivery_fee_cents"> (a tabela sugeria {{ formatCents(o.suggested_fee_cents) }})</template>
+      </div>
       <div v-if="assignedName" class="muted">Entregador: <strong>{{ assignedName }}</strong></div>
     </div>
 

@@ -6,6 +6,7 @@ import AddressSearch from './AddressSearch.vue'
 import MarkerPicker from './MarkerPicker.vue'
 import { mapKey } from '../lib/mapConfig'
 import { withIntent } from '../lib/intent'
+import { feeHint, nextFee } from '../lib/deliveryFee'
 import { addressLine, formatCents, parseReais, shortId } from '../lib/format'
 import { paymentMethod } from '../lib/labels'
 
@@ -123,6 +124,24 @@ const selectedAddress = computed(() => addresses.value.find((a) => a.id === addr
 // 3. Itens e pagamento
 const items = ref([{ description: '', quantity: 1, price: '' }])
 const fee = ref('')
+// Taxa sugerida pela tabela para o endereço escolhido. undefined: ainda não se sabe (ou a busca falhou).
+const suggested = ref<number | null | undefined>(undefined)
+let autoFee = ''
+watch(addressId, async (id) => {
+  suggested.value = undefined
+  // A sugestão do endereço anterior não pode ficar no campo enquanto a nova não chega.
+  ;({ fee: fee.value, auto: autoFee } = nextFee(fee.value, autoFee, null))
+  if (!id) return
+  let cents: number | null
+  try {
+    cents = (await api.suggestedFee(id)).suggestion?.fee_cents ?? null
+  } catch {
+    return // sem sugestão, a pessoa digita; o pedido não depende disso
+  }
+  if (addressId.value !== id) return // trocou de endereço enquanto buscava
+  suggested.value = cents
+  ;({ fee: fee.value, auto: autoFee } = nextFee(fee.value, autoFee, cents))
+})
 const method = ref('pix')
 const notes = ref('')
 
@@ -132,7 +151,7 @@ const parsed = computed(() => {
     quantity: Math.trunc(Number(i.quantity)),
     unit_price_cents: parseReais(i.price),
   }))
-  const feeCents = fee.value.trim() === '' ? 0 : parseReais(fee.value)
+  const feeCents = parseReais(fee.value) // em branco não vira zero: entrega grátis se escreve 0,00
   const valid = lines.length > 0 && feeCents !== null &&
     lines.every((l) => l.description && l.quantity >= 1 && l.unit_price_cents !== null)
   const subtotal = valid ? lines.reduce((s, l) => s + l.quantity * (l.unit_price_cents ?? 0), 0) : 0
@@ -256,7 +275,13 @@ async function run(fn: () => Promise<void>) {
       </div>
       <button class="btn" type="button" @click="items.push({ description: '', quantity: 1, price: '' })">Adicionar item</button>
       <div class="grid2">
-        <div class="field"><label for="fee">Taxa de entrega (R$)</label><input id="fee" v-model="fee" inputmode="decimal" placeholder="0,00" /></div>
+        <div class="field">
+          <label for="fee">Taxa de entrega (R$)</label>
+          <input id="fee" v-model="fee" inputmode="decimal" autocomplete="off" aria-describedby="fee-hint" />
+          <p id="fee-hint" class="hint" :class="{ warn: suggested === null }" role="status">
+            {{ suggested === undefined ? 'Para entrega grátis, escreva 0,00.' : feeHint(selectedAddress?.district ?? '', suggested, parseReais(fee)) }}
+          </p>
+        </div>
         <div class="field">
           <label for="method">Pagamento</label>
           <select id="method" v-model="method">
@@ -267,7 +292,7 @@ async function run(fn: () => Promise<void>) {
       </div>
       <p class="total">
         Total: <strong>{{ parsed.valid ? formatCents(parsed.total) : '—' }}</strong>
-        <span v-if="!parsed.valid" class="muted"> (confira itens e valores)</span>
+        <span v-if="!parsed.valid" class="muted"> (confira itens, valores e taxa de entrega)</span>
       </p>
       <button class="btn btn-primary btn-big" type="button" :disabled="busy || !ready" @click="submit">
         {{ busy ? 'Registrando…' : 'Registrar pedido' }}
@@ -278,6 +303,8 @@ async function run(fn: () => Promise<void>) {
 
 <style scoped>
 .location p { margin: 0; }
+.hint { margin: 0; font-size: .85rem; color: var(--ink-2); }
+.hint.warn { color: var(--warn); }
 fieldset { border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem; margin: 0; }
 legend { font-weight: 700; padding: 0 .3rem; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: .25rem; }

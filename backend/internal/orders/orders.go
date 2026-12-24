@@ -11,6 +11,7 @@ import (
 
 	"github.com/delivery/backend/internal/audit"
 	"github.com/delivery/backend/internal/deliveries"
+	"github.com/delivery/backend/internal/deliveryfees"
 	"github.com/delivery/backend/internal/platform/apperr"
 )
 
@@ -88,6 +89,8 @@ type Order struct {
 	Address          AddressSnapshot `json:"address"`
 	Version          int32           `json:"version"`
 	DeliveryID       string          `json:"delivery_id,omitempty"`
+	// SuggestedFeeCents: taxa que a tabela sugeria na criação (D-13); nulo = lugar sem preço.
+	SuggestedFeeCents *int64 `json:"suggested_fee_cents"`
 }
 
 // Subtotal soma os itens com verificação de overflow.
@@ -117,14 +120,14 @@ const cols = `id, customer_id, status, subtotal_cents, delivery_fee_cents, total
 	addr_reference,
 	CASE WHEN addr_location IS NULL THEN NULL ELSE public.ST_Y(addr_location::public.geometry) END,
 	CASE WHEN addr_location IS NULL THEN NULL ELSE public.ST_X(addr_location::public.geometry) END,
-	addr_source, addr_quality, version`
+	addr_source, addr_quality, version, suggested_fee_cents`
 
 func scan(row pgx.Row) (Order, error) {
 	var o Order
 	a := &o.Address
 	err := row.Scan(&o.ID, &o.CustomerID, &o.Status, &o.SubtotalCents, &o.DeliveryFeeCents, &o.TotalCents,
 		&o.PaymentMethod, &o.PaymentStatus, &a.SourceAddressID, &a.Street, &a.Number, &a.Complement, &a.District,
-		&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version)
+		&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version, &o.SuggestedFeeCents)
 	return o, apperr.FromDB(err)
 }
 
@@ -147,9 +150,11 @@ func Create(ctx context.Context, tx pgx.Tx, actor string, in CreateInput) (Order
 	o, err := scan(tx.QueryRow(ctx, `
 		INSERT INTO app.orders (customer_id, subtotal_cents, delivery_fee_cents, total_cents, payment_method,
 		  payment_status, priority, notes, addr_source_id, addr_street, addr_number, addr_complement, addr_district,
-		  addr_city, addr_state, addr_postal_code, addr_reference, addr_location, addr_source, addr_quality)
+		  addr_city, addr_state, addr_postal_code, addr_reference, addr_location, addr_source, addr_quality,
+		  suggested_fee_cents)
 		SELECT a.customer_id, $3::bigint, $4::bigint, $3::bigint + $4::bigint, $5, $6, $7::smallint, $8, a.id, a.street, a.number, a.complement, a.district,
-		       a.city, a.state, a.postal_code, a.reference, a.location, a.source, a.quality
+		       a.city, a.state, a.postal_code, a.reference, a.location, a.source, a.quality,
+		       (SELECT f.fee_cents FROM app.delivery_fees f WHERE `+deliveryfees.Match+`)
 		  FROM app.customer_addresses a
 		 WHERE a.id = $2 AND a.customer_id = $1 AND a.archived_at IS NULL
 		RETURNING `+cols,
@@ -276,7 +281,7 @@ func ListActive(ctx context.Context, tx pgx.Tx, limit int) ([]BoardItem, error) 
 		var created time.Time
 		if err := rows.Scan(&o.ID, &o.CustomerID, &o.Status, &o.SubtotalCents, &o.DeliveryFeeCents, &o.TotalCents,
 			&o.PaymentMethod, &o.PaymentStatus, &a.SourceAddressID, &a.Street, &a.Number, &a.Complement, &a.District,
-			&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version,
+			&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version, &o.SuggestedFeeCents,
 			&oid, &pri, &created, &o.DeliveryID, &b.DeliveryStatus, &b.DeliveryVersion, &b.CourierID, &b.CustomerName); err != nil {
 			return nil, apperr.FromDB(err)
 		}

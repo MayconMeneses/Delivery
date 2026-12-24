@@ -1,14 +1,28 @@
 # D-13: sugestão da taxa de entrega
 
-**Situação:** aberto em 2026-12-24, aguardando decisão. Nada implementado.
+**Situação:** decidido e implementado em 2026-12-24.
+
+## Decisão do dono
+1. Base da sugestão: **tabela por bairro ou localidade** (mantém a D-07).
+2. Lugar sem preço: **campo vazio com aviso**, e quem atende digita.
+3. Quem atende **pode mudar** o valor sugerido; o pedido guarda o sugerido e o cobrado.
+4. Entrega grátis a partir de um valor: **fica para depois**.
+
+## Como funciona
+- **Tabela:** no Financeiro, "Taxas de entrega por bairro". Proprietário e gerente põem, mudam e removem preços (R$ 0,00 a R$ 1.000,00). A tela lista os bairros que já aparecem em endereços de clientes e ainda não têm preço.
+- **Mesmo lugar, escrito de outro jeito:** acento, maiúscula e pontuação não contam ("BETANIA" é "Betânia"). Nome diferente ou com erro de digitação não é reconhecido: fica sem sugestão, com aviso. O mesmo nome em outra cidade é outro lugar.
+- **Pedido:** ao escolher o endereço, a taxa vem preenchida. O sistema nunca troca um valor digitado pela pessoa; trocar de endereço só atualiza o que ele mesmo preencheu.
+- **Registro:** o sugerido é calculado pelo servidor quando o pedido é criado (`suggested_fee_cents`; nulo quando não havia preço). O cartão do pedido mostra os dois valores quando são diferentes.
+- **Histórico:** cada mudança da tabela fica na auditoria, com autor, hora, valor anterior e novo. Se duas pessoas mudam o mesmo preço, a segunda recebe aviso e vê o valor atual.
+- Código: `backend/internal/deliveryfees`, migration `00019_delivery_fees.sql`, `frontend/src/components/DeliveryFeesPanel.vue` e `frontend/src/lib/deliveryFee.ts`.
 
 ## O que já está decidido
-- D-07, decisão 3 (2026-12-18): a taxa **continua digitada no pedido, com sugestão por tabela de bairros**. A tabela ainda não foi feita. Escolher distância aqui muda aquela decisão.
+- D-07, decisão 3 (2026-12-18): a taxa **continua digitada no pedido, com sugestão por tabela de bairros**. Escolher distância aqui mudaria aquela decisão.
 - O sistema sugere; o valor que vale é o gravado no pedido, em centavos. Mudar a tabela não muda pedidos já feitos.
 - Não confundir com o pagamento do entregador (D-07, decisão 1), que é outra conta.
 
-## Como está hoje
-- A taxa é digitada em cada pedido; em branco, vale zero, sem aviso.
+## Como era antes
+- A taxa era digitada em cada pedido; em branco, valia zero, sem aviso.
 - O bairro do endereço é texto livre; a base de ruas de Croatá já traz bairros, distritos e localidades.
 
 ## O que os dados de Croatá mostram
@@ -31,7 +45,7 @@ Distância de carro pelas ruas (só ida), de um ponto de exemplo na sede até o 
 
 Os lugares quase sempre separam bem as distâncias. A exceção maior é Betânia, em que a rua mais longe fica a quase o dobro da mais perto.
 
-## Escolhas do dono
+## Opções apresentadas
 1. **Base da sugestão:**
    - a) **tabela por bairro ou localidade** (recomendado; mantém a D-07): a loja escreve um preço para cada lugar que atende. Funciona sem localização no mapa e é fácil de explicar ao cliente. Custo: preencher a tabela, e um lugar grande tem preço único;
    - b) **faixas de distância** (ex.: até 2 km, até 5 km, até 10 km): poucas linhas e serve para qualquer lugar. Depende da loja e do cliente localizados no mapa; com ponto aproximado, quem mora perto do limite pode cair na faixa errada;

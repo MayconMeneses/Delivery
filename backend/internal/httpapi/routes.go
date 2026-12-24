@@ -110,6 +110,7 @@ func (s *server) routes(mux *http.ServeMux) {
 	s.customerRoutes(mux)
 	s.orderRoutes(mux)
 	s.orderLinkRoutes(mux)
+	s.deliveryFeeRoutes(mux)
 	s.courierRoutes(mux)
 	s.deliveryRoutes(mux)
 	s.routingRoutes(mux)

@@ -974,6 +974,117 @@ paths:
           description: Gravado
           content: { application/json: { schema: { $ref: "#/components/schemas/EstablishmentLocation" } } }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/delivery-fees:
+    get:
+      tags: [orders]
+      summary: Tabela de taxas por bairro ou localidade, e bairros de clientes ainda sem preço (orders.read)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Tabela
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [fees, unpriced]
+                properties:
+                  fees: { type: array, items: { $ref: "#/components/schemas/DeliveryFee" } }
+                  unpriced:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [place, city, addresses]
+                      properties:
+                        place: { type: string }
+                        city: { type: string }
+                        addresses: { type: integer }
+    post:
+      tags: [orders]
+      summary: Põe preço num lugar (finance.manage)
+      parameters: [{ $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [place, city, fee_cents]
+              properties:
+                place: { type: string, maxLength: 80 }
+                city: { type: string, maxLength: 80 }
+                fee_cents: { type: integer, minimum: 0, maximum: 100000 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeliveryFee" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/delivery-fees/{id}:
+    put:
+      tags: [orders]
+      summary: Troca o preço de um lugar; pedidos já feitos não mudam (finance.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fee_cents, expected_version]
+              properties:
+                fee_cents: { type: integer, minimum: 0, maximum: 100000 }
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeliveryFee" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/delivery-fees/{id}/remove:
+    post:
+      tags: [orders]
+      summary: Tira o lugar da tabela (finance.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Removido (devolve o que havia)
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeliveryFee" } } }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/addresses/{id}/delivery-fee:
+    get:
+      tags: [orders]
+      summary: Taxa sugerida para o endereço; null quando o lugar não tem preço (orders.create)
+      parameters: [{ $ref: "#/components/parameters/Id" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Sugestão
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [suggestion]
+                properties:
+                  suggestion:
+                    oneOf:
+                      - type: "null"
+                      - $ref: "#/components/schemas/DeliveryFee"
   /api/v1/orders/{id}/payments:
     get:
       tags: [finance]
@@ -1685,6 +1796,19 @@ components:
         address: { $ref: "#/components/schemas/AddressSnapshot" }
         version: { type: integer }
         delivery_id: { type: string, format: uuid }
+        suggested_fee_cents:
+          type: [integer, "null"]
+          description: Taxa que a tabela sugeria na criação (D-13); null quando o lugar não tinha preço
+    DeliveryFee:
+      type: object
+      additionalProperties: false
+      required: [id, place, city, fee_cents, version]
+      properties:
+        id: { type: string, format: uuid }
+        place: { type: string, description: Bairro, distrito ou localidade }
+        city: { type: string }
+        fee_cents: { type: integer, minimum: 0, maximum: 100000 }
+        version: { type: integer }
     BoardItem:
       allOf:
         - { $ref: "#/components/schemas/Order" }

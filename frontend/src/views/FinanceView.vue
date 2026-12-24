@@ -4,6 +4,7 @@ import { onMounted, reactive, ref } from 'vue'
 import TopBar from '../components/TopBar.vue'
 import OrderPayments from '../components/OrderPayments.vue'
 import CourierPayPanel from '../components/CourierPayPanel.vue'
+import DeliveryFeesPanel from '../components/DeliveryFeesPanel.vue'
 import { api, ApiError, type CourierCash, type DailyReport } from '../lib/api'
 import { withIntent } from '../lib/intent'
 import { formatCents, parseReais, shortId, timeHM } from '../lib/format'
@@ -170,6 +171,7 @@ onMounted(() => { void load() })
     </section>
 
     <CourierPayPanel ref="payPanel" />
+    <DeliveryFeesPanel />
   </main>
 </template>
 

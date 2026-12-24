@@ -97,6 +97,15 @@ export interface Order {
   address: AddressSnapshot
   version: number
   delivery_id?: string
+  /** Taxa que a tabela sugeria na criação; null quando o lugar não tinha preço. */
+  suggested_fee_cents: number | null
+}
+
+/** Preço da entrega num bairro ou localidade (D-13). */
+export interface DeliveryFee { id: string; place: string; city: string; fee_cents: number; version: number }
+export interface DeliveryFeeTable {
+  fees: DeliveryFee[]
+  unpriced: { place: string; city: string; addresses: number }[]
 }
 
 export interface BoardItem extends Order {
@@ -292,6 +301,16 @@ export const api = {
   listAddresses: (customerId: string) => request<Address[]>('GET', `/api/v1/customers/${enc(customerId)}/addresses`),
   addAddress: (customerId: string, a: AddressInput, key: string) =>
     request<Address>('POST', `/api/v1/customers/${enc(customerId)}/addresses`, a, key),
+
+  deliveryFees: () => request<DeliveryFeeTable>('GET', '/api/v1/delivery-fees'),
+  suggestedFee: (addressId: string) =>
+    request<{ suggestion: DeliveryFee | null }>('GET', `/api/v1/addresses/${enc(addressId)}/delivery-fee`),
+  createDeliveryFee: (place: string, city: string, fee_cents: number, key: string) =>
+    request<DeliveryFee>('POST', '/api/v1/delivery-fees', { place, city, fee_cents }, key),
+  setDeliveryFee: (f: DeliveryFee, fee_cents: number, key: string) =>
+    request<DeliveryFee>('PUT', `/api/v1/delivery-fees/${enc(f.id)}`, { fee_cents, expected_version: f.version }, key),
+  removeDeliveryFee: (f: DeliveryFee, key: string) =>
+    request<DeliveryFee>('POST', `/api/v1/delivery-fees/${enc(f.id)}/remove`, { expected_version: f.version }, key),
 
   board: () => request<BoardItem[]>('GET', '/api/v1/orders'),
   createOrder: (o: {
