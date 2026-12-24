@@ -5,6 +5,7 @@ import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, shortId } from '../lib/format'
 import { courierStatus, deliveryStatus, label, orderStatus, paymentMethod } from '../lib/labels'
 import { can } from '../lib/session'
+import OrderLink from './OrderLink.vue'
 import OrderPayments from './OrderPayments.vue'
 
 const props = defineProps<{ item: BoardItem; couriers: Courier[] }>()
@@ -97,6 +98,8 @@ function cancel() {
       </button>
       <OrderPayments v-if="showPayments" :order-id="o.id" :total-cents="o.total_cents" />
     </div>
+
+    <OrderLink v-if="can('orders.create')" :order-id="o.id" />
 
     <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
 

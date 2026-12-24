@@ -53,7 +53,8 @@ http://127.0.0.1:8081 {
 		}
 		handle {
 			header Cache-Control "no-cache"
-			try_files {path} /index.html
+			# {path}.html: /acompanhar é a página do cliente (acompanhar.html), separada do painel.
+			try_files {path} {path}.html /index.html
 			file_server
 		}
 	}

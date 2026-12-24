@@ -111,6 +111,11 @@ try {
   $page = Invoke-WebRequest "$site/painel" -SkipCertificateCheck -SkipHttpErrorCheck
   Check 'painel por HTTPS, com cabeçalhos de segurança' (($page.StatusCode -eq 200) -and ($page.Content -match 'id="app"') -and
     ("$($page.Headers['Content-Security-Policy'])" -match "frame-ancestors 'none'") -and ("$($page.Headers['Strict-Transport-Security'])" -match 'max-age')) "$($page.StatusCode)"
+  $cust = Invoke-WebRequest "$site/acompanhar" -SkipCertificateCheck -SkipHttpErrorCheck
+  Check 'página do cliente é a própria, não o painel' (($cust.StatusCode -eq 200) -and ($cust.Content -match '<title>Acompanhe seu pedido</title>')) "$($cust.StatusCode)"
+  $miss = Invoke-WebRequest "$site/api/v1/public/order-status" -Method Post -ContentType 'application/json' -Headers $base `
+    -Body '{"code":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}' -SkipCertificateCheck -SkipHttpErrorCheck
+  Check 'link de cliente inexistente responde 404' ($miss.StatusCode -eq 404) "$($miss.StatusCode)"
   $redir = curl.exe -s -o NUL -w '%{http_code} %{redirect_url}' "http://localhost:$HttpPort/painel"
   Check 'http vai para https' ($redir -match '^30[18] https://localhost/painel$') $redir
   $asset = [regex]::Match($page.Content, '/assets/[^"]+\.js').Value

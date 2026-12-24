@@ -575,6 +575,88 @@ paths:
           description: OK
           content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } }
         "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders/{id}/links:
+    post:
+      tags: [orders]
+      summary: Gera um link para o cliente acompanhar o pedido (D-12)
+      description: |
+        O código aparece só nesta resposta; o banco guarda o hash. Por isso este comando **não** usa
+        `Idempotency-Key` (a resposta guardada gravaria o código): repetir gera outro link e os
+        anteriores continuam valendo. Vale até 2 horas depois de entregue ou cancelado e no máximo 48 horas.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Csrf" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, expires_at, store_name, customer_phone]
+                properties:
+                  code: { type: string, description: "Vai depois do # no endereço da página, para não chegar aos registros do servidor" }
+                  expires_at: { type: string, format: date-time }
+                  store_name: { type: string }
+                  customer_phone: { type: string }
+        "404": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/orders/{id}/links/revoke:
+    post:
+      tags: [orders]
+      summary: Cancela todos os links ativos do pedido
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - { $ref: "#/components/parameters/Csrf" }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [revoked]
+                properties:
+                  revoked: { type: integer }
+        "404": { $ref: "#/components/responses/Problem" }
+  /api/v1/public/order-status:
+    post:
+      tags: [orders]
+      summary: Situação do pedido para quem tem o link (sem login)
+      description: |
+        POST para o código ir no corpo, não no endereço. Link inválido, vencido ou cancelado responde
+        o mesmo 404. Só os links que não abrem contam no limite por endereço.
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [store_name, status]
+                properties:
+                  store_name: { type: string }
+                  status: { type: string, enum: [received, preparing, ready, out_for_delivery, delivered, delivery_failed, cancelled] }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /api/v1/couriers:
     get:

@@ -33,7 +33,7 @@ func newAPIWith(t *testing.T, svc *auth.Service, geocoder lai.Provider) *httptes
 		svc = auth.New(appPool)
 	}
 	// Todos os testes HTTP saem de 127.0.0.1; o limite por IP é testado em auth_test.go.
-	svc.IPLimit = 1_000_000
+	svc.IPLimit, svc.LinkLimit = 1_000_000, 1_000_000
 	srv := httptest.NewServer(httpapi.New(httpapi.Config{
 		Auth: svc, AllowedOrigins: map[string]bool{"http://painel.teste": true},
 		Health: appPool.Ping, OpenAPI: api.OpenAPI, Geocoder: geocoder,

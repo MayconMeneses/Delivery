@@ -35,12 +35,13 @@ type Service struct {
 	Window     time.Duration // janela do limite de tentativas
 	EmailLimit int           // tentativas por e-mail na janela
 	IPLimit    int           // tentativas por IP na janela
+	LinkLimit  int           // links de cliente inválidos por IP na janela
 }
 
 // New cria o serviço com os padrões do M1: sessão de 12 h; 5 tentativas por
 // e-mail e 20 por IP a cada 15 min.
 func New(pool *pgxpool.Pool) *Service {
-	return &Service{Pool: pool, SessionTTL: 12 * time.Hour, Window: 15 * time.Minute, EmailLimit: 5, IPLimit: 20}
+	return &Service{Pool: pool, SessionTTL: 12 * time.Hour, Window: 15 * time.Minute, EmailLimit: 5, IPLimit: 20, LinkLimit: 30}
 }
 
 // Principal é quem executa o comando, já validado pelo backend.
@@ -129,6 +130,12 @@ func (s *Service) throttle(ctx context.Context, email, ip string) error {
 		keys = append(keys, throttleKey{"i:" + ip, s.IPLimit})
 	}
 	return s.throttleKeys(ctx, keys)
+}
+
+// CountLinkMiss conta um link de cliente que não abriu. Tem contador próprio ("l:"): quem usa a
+// internet da loja não pode travar o login da equipe.
+func (s *Service) CountLinkMiss(ctx context.Context, ip string) error {
+	return s.throttleKeys(ctx, []throttleKey{{"l:" + ip, s.LinkLimit}})
 }
 
 type throttleKey struct {

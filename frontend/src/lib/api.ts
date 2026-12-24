@@ -198,6 +198,9 @@ export interface RouteChange {
 export interface RouteNotice { route_id: string; revision: number; created_at: string }
 export interface ActiveRoute { courier_id: string; route_id: string; revision: number; created_at: string; acknowledged_at: string | null }
 
+/** Link do cliente: o código só vem nesta resposta. */
+export interface OrderLink { code: string; expires_at: string; store_name: string; customer_phone: string }
+
 export interface OrderItemInput { description: string; quantity: number; unit_price_cents: number }
 
 /** Erro da API no formato RFC 9457. status 0 = falha de rede. */
@@ -299,6 +302,8 @@ export const api = {
     request<Order>('POST', `/api/v1/orders/${enc(id)}/advance`, { to, expected_version }, key),
   cancelOrder: (id: string, reason: string, expected_version: number, key: string) =>
     request<Order>('POST', `/api/v1/orders/${enc(id)}/cancel`, { reason, expected_version }, key),
+  createOrderLink: (id: string) => request<OrderLink>('POST', `/api/v1/orders/${enc(id)}/links`),
+  revokeOrderLinks: (id: string) => request<{ revoked: number }>('POST', `/api/v1/orders/${enc(id)}/links/revoke`),
 
   couriers: () => request<Courier[]>('GET', '/api/v1/couriers'),
   assign: (deliveryId: string, courier_id: string, expected_version: number, key: string) =>

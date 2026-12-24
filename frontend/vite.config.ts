@@ -13,7 +13,7 @@ function serviceWorker(): Plugin {
     name: 'delivery-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'index.html').map((f) => '/' + f)
+      const built = Object.keys(bundle).filter((f) => !f.endsWith('.map') && !f.endsWith('.html')).map((f) => '/' + f)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: swSource([...PUBLIC_SHELL, ...built.sort()]) })
     },
   }
@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
   const target = loadEnv(mode, '.', 'DELIVERY_').DELIVERY_API_URL || 'http://127.0.0.1:8080'
   return {
     plugins: [vue(), serviceWorker()],
+    // acompanhar.html é a página do cliente (D-12), separada do painel.
+    build: { rollupOptions: { input: ['index.html', 'acompanhar.html'] } },
     server: {
       port: 5173,
       strictPort: true,
