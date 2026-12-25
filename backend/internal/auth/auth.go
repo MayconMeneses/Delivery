@@ -56,7 +56,7 @@ type Principal struct {
 func (p Principal) Scope() db.Scope { return db.Scope{TenantID: p.TenantID, UserID: p.UserID} }
 
 type LoginInput struct {
-	Email     string
+	Email     string // e-mail ou celular (o nome ficou de quando era só e-mail)
 	Password  string
 	TenantID  string // obrigatório se o usuário tiver mais de um estabelecimento
 	IP        string
@@ -69,7 +69,7 @@ type LoginResult struct {
 	ExpiresAt time.Time
 }
 
-var errBadCredentials = apperr.New(apperr.ErrUnauthenticated, "e-mail ou senha incorretos")
+var errBadCredentials = apperr.New(apperr.ErrUnauthenticated, "e-mail, celular ou senha incorretos")
 
 // dummyHash equaliza o tempo de resposta quando o e-mail não existe.
 var dummyHash = func() string {
@@ -194,20 +194,25 @@ func (s *Service) resetThrottleKey(ctx context.Context, k string) error {
 
 // Login valida a credencial e cria uma sessão no estabelecimento escolhido.
 func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error) {
-	email := strings.ToLower(strings.TrimSpace(in.Email))
-	if email == "" || in.Password == "" {
+	if strings.TrimSpace(in.Email) == "" || in.Password == "" {
 		return LoginResult{}, errBadCredentials
 	}
-	if err := s.throttle(ctx, email, in.IP); err != nil {
+	email, phone := access.ParseLogin(in.Email)
+	login := email + phone // um dos dois é vazio
+	if login == "" {       // não é e-mail nem celular: conta como tentativa e segue o mesmo caminho
+		login = strings.ToLower(strings.TrimSpace(in.Email))
+	}
+	if err := s.throttle(ctx, login, in.IP); err != nil {
 		return LoginResult{}, err
 	}
 
 	var out LoginResult
-	err := s.raw(ctx, map[string]string{"app.auth_email": email}, func(tx pgx.Tx) error {
+	err := s.raw(ctx, map[string]string{"app.auth_email": email, "app.auth_phone": phone}, func(tx pgx.Tx) error {
 		var uid, hash string
 		var disabled bool
 		err := tx.QueryRow(ctx,
-			`SELECT id::text, password_hash, disabled_at IS NOT NULL FROM app.users WHERE email = $1`, email).
+			`SELECT id::text, password_hash, disabled_at IS NOT NULL OR password_set_at IS NULL
+			   FROM app.users WHERE email = nullif($1, '') OR phone = nullif($2, '')`, email, phone).
 			Scan(&uid, &hash, &disabled)
 		if errors.Is(err, pgx.ErrNoRows) {
 			_, _ = access.VerifyPassword(in.Password, dummyHash)
@@ -298,7 +303,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (LoginResult, error)
 	if err != nil {
 		return LoginResult{}, err
 	}
-	if err := s.resetThrottle(ctx, email); err != nil {
+	if err := s.resetThrottle(ctx, login); err != nil {
 		return LoginResult{}, err
 	}
 	return out, nil
@@ -406,8 +411,8 @@ func RevokeSession(ctx context.Context, tx pgx.Tx, p Principal, sessionID, reaso
 	if err != nil {
 		return apperr.FromDB(err)
 	}
-	if owner != p.UserID && !access.Can(p.Role, access.SessionsRevokeAny) {
-		return apperr.New(apperr.ErrForbidden, "sem permissão para revogar sessão de outro usuário")
+	if err := mayRevoke(ctx, tx, p, owner); err != nil {
+		return err
 	}
 	if revoked {
 		return nil
@@ -420,10 +425,30 @@ func RevokeSession(ctx context.Context, tx pgx.Tx, p Principal, sessionID, reaso
 	return audit.Record(ctx, tx, p.UserID, "session.revoked", "session", sessionID, nil, map[string]string{"reason": reason})
 }
 
+// mayRevoke: cada um encerra as próprias sessões; as de outra pessoa, só quem pode mexer no login
+// dela (o gerente não derruba o proprietário nem outro gerente).
+func mayRevoke(ctx context.Context, tx pgx.Tx, p Principal, userID string) error {
+	if userID == p.UserID {
+		return nil
+	}
+	if !access.Can(p.Role, access.SessionsRevokeAny) {
+		return apperr.New(apperr.ErrForbidden, "sem permissão para encerrar a sessão de outra pessoa")
+	}
+	var role string
+	err := tx.QueryRow(ctx, `SELECT role FROM app.memberships WHERE tenant_id = app.current_tenant() AND user_id = $1`, userID).Scan(&role)
+	if err != nil {
+		return apperr.FromDB(err)
+	}
+	if !access.Manages(p.Role, role) {
+		return apperr.New(apperr.ErrForbidden, "seu perfil não pode encerrar a sessão desta pessoa")
+	}
+	return nil
+}
+
 // RevokeUserSessions revoga todas as sessões ativas de um usuário no tenant corrente.
 func RevokeUserSessions(ctx context.Context, tx pgx.Tx, p Principal, userID, reason string) (int64, error) {
-	if !access.Can(p.Role, access.SessionsRevokeAny) && userID != p.UserID {
-		return 0, apperr.New(apperr.ErrForbidden, "sem permissão para revogar sessões de outro usuário")
+	if err := mayRevoke(ctx, tx, p, userID); err != nil {
+		return 0, err
 	}
 	if strings.TrimSpace(reason) == "" {
 		return 0, apperr.New(apperr.ErrInvalid, "motivo da revogação é obrigatório")

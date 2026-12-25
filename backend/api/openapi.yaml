@@ -16,6 +16,7 @@ security:
   - session: []
 tags:
   - name: auth
+  - name: team
   - name: customers
   - name: addresses
   - name: orders
@@ -79,7 +80,7 @@ paths:
               additionalProperties: false
               required: [email, password]
               properties:
-                email: { type: string, format: email }
+                email: { type: string, description: E-mail ou celular com DDD }
                 password: { type: string }
                 tenant_id: { type: string, format: uuid, description: Obrigatório se o usuário tiver mais de um estabelecimento }
       responses:
@@ -317,6 +318,213 @@ paths:
               schema: { type: object, properties: { revoked: { type: integer } } }
         "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
+
+  /api/v1/team:
+    get:
+      tags: [team]
+      summary: Equipe do estabelecimento (users.manage)
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Pessoas, perfis que quem vê pode dar e entregadores sem login
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [members, roles, unlinked_couriers]
+                properties:
+                  members: { type: array, items: { $ref: "#/components/schemas/TeamMember" } }
+                  roles: { type: array, items: { $ref: "#/components/schemas/Role" } }
+                  unlinked_couriers:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [id, name, phone]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        phone: { type: string }
+    post:
+      tags: [team]
+      summary: Cadastra uma pessoa, ainda sem senha (users.manage)
+      description: O proprietário cadastra todos os perfis, menos proprietário; o gerente, só entregador, atendente e despachante.
+      parameters: [{ $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, role]
+              properties:
+                name: { type: string, maxLength: 120 }
+                role: { $ref: "#/components/schemas/Role" }
+                email: { type: string, description: Opcional se houver celular }
+                phone: { type: string, description: Celular com DDD; opcional se houver e-mail }
+                courier_id: { type: string, description: Entregador já cadastrado que passa a ter este login }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "201":
+          description: Cadastrada
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/team/{id}:
+    put:
+      tags: [team]
+      summary: Troca nome, contato ou perfil (users.manage)
+      description: Trocar o perfil encerra as sessões da pessoa; trocar o contato cancela o link pendente.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, role, expected_version]
+              properties:
+                name: { type: string, maxLength: 120 }
+                role: { $ref: "#/components/schemas/Role" }
+                email: { type: string, description: Opcional se houver celular }
+                phone: { type: string, description: Celular com DDD; opcional se houver e-mail }
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/team/{id}/deactivate:
+    post:
+      tags: [team]
+      summary: Tira o acesso na hora e encerra as sessões; recusa se houver entrega em aberto (users.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/team/{id}/reactivate:
+    post:
+      tags: [team]
+      summary: Devolve o acesso com a senha que a pessoa já tinha (users.manage)
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Gravado
+          content: { application/json: { schema: { $ref: "#/components/schemas/TeamMember" } } }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/team/{id}/access-link:
+    post:
+      tags: [team]
+      summary: Gera o link em que a pessoa escolhe a senha; cancela o anterior (users.manage)
+      description: |
+        Vale 24 horas e uma vez. O código só aparece nesta resposta, por isso não há reenvio
+        idempotente. Recusa quem também tem acesso a outro estabelecimento.
+      parameters: [{ $ref: "#/components/parameters/Id" }, { $ref: "#/components/parameters/Csrf" }]
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: Link
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [code, expires_at, store_name, name, phone]
+                properties:
+                  code: { type: string }
+                  expires_at: { type: string, format: date-time }
+                  store_name: { type: string }
+                  name: { type: string }
+                  phone: { type: string, description: Só números, com 55; vazio se não houver }
+        "403": { $ref: "#/components/responses/Problem" }
+        "409": { $ref: "#/components/responses/Problem" }
+  /api/v1/public/access-link:
+    post:
+      tags: [team]
+      summary: De quem é o link de acesso (sem login; não gasta o link)
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: { type: string }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [store_name, name, logins]
+                properties:
+                  store_name: { type: string }
+                  name: { type: string }
+                  logins: { type: array, items: { type: string }, description: Celular e e-mail com que a pessoa entra }
+        "404": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/v1/public/access-link/password:
+    post:
+      tags: [team]
+      summary: Escolhe a senha e gasta o link (sem login)
+      description: Encerra as sessões da pessoa. Não cria sessão; ela entra em seguida pelo login.
+      security: []
+      parameters: [{ $ref: "#/components/parameters/Csrf" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, password]
+              properties:
+                code: { type: string }
+                password: { type: string, minLength: 10 }
+      responses:
+        default: { $ref: "#/components/responses/Problem" }
+        "204": { description: Senha gravada }
+        "404": { $ref: "#/components/responses/Problem" }
+        "422": { $ref: "#/components/responses/Problem" }
+        "429": { $ref: "#/components/responses/RateLimited" }
 
   /api/v1/customers:
     get:
@@ -1542,6 +1750,19 @@ components:
     Role:
       type: string
       enum: [owner, manager, dispatcher, attendant, courier, auditor]
+    TeamMember:
+      type: object
+      additionalProperties: false
+      required: [user_id, name, email, phone, role, status, version, can_manage]
+      properties:
+        user_id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string, description: Só números, com 55 }
+        role: { $ref: "#/components/schemas/Role" }
+        status: { type: string, enum: [pending, active, inactive], description: "pending: ainda não escolheu a senha" }
+        version: { type: integer }
+        can_manage: { type: boolean, description: Quem está vendo pode mexer neste login }
     CustomerInput:
       type: object
       required: [name]

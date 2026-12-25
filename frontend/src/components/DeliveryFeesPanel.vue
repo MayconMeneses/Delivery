@@ -2,6 +2,7 @@
 // Tabela de taxas de entrega por bairro ou localidade (D-13). O sistema só sugere no pedido.
 import { onMounted, reactive, ref } from 'vue'
 import { api, ApiError, type DeliveryFee, type DeliveryFeeTable } from '../lib/api'
+import { plainError } from '../lib/errors'
 import { withIntent } from '../lib/intent'
 import { formatCents, parseReais } from '../lib/format'
 import { feeProblem, feeText } from '../lib/deliveryFee'
@@ -47,7 +48,7 @@ async function run(done: string, fn: () => Promise<unknown>) {
     await load()
   } catch (e) {
     form.error = e instanceof ApiError && e.isNetwork ? e.message + ' Ao tentar de novo, nada será duplicado.'
-      : e instanceof Error ? e.message : 'Falha inesperada.'
+      : plainError(e)
     if (e instanceof ApiError && e.isConflict && open.value !== 'new') {
       // Outra pessoa mudou: mostra o valor atual e deixa decidir de novo.
       const message = form.error

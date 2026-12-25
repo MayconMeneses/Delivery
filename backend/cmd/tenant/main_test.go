@@ -105,3 +105,59 @@ func TestCreateTenant(t *testing.T) {
 		}
 	}
 }
+
+// O proprietário que esqueceu a senha: o operador troca, a antiga para de valer e as sessões caem.
+func TestResetOwner(t *testing.T) {
+	ctx := context.Background()
+	dsn := testDSN(t)
+	email := "dono-" + ids.New()[:8] + "@teste.invalid"
+	const pw, next = "senha-ficticia-do-teste", "senha-ficticia-nova"
+	env := func(pw string) func(string) string {
+		v := map[string]string{"DELIVERY_APP_DSN": dsn, "DELIVERY_OWNER_PASSWORD": pw}
+		return func(k string) string { return v[k] }
+	}
+	if err := run(ctx, []string{"create", "-name", "Loja", "-owner-email", email, "-owner-name", "Dona"}, env(pw), &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	a := auth.New(pool)
+	login := func(pw string) (auth.LoginResult, error) {
+		return a.Login(ctx, auth.LoginInput{Email: email, Password: pw, IP: "teste-" + ids.New()[:8]})
+	}
+	before, err := login(pw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := run(ctx, []string{"reset-owner", "-login", email}, env(next), &out); err != nil {
+		t.Fatalf("trocar: %v", err)
+	}
+	if strings.Contains(out.String(), next) {
+		t.Fatal("a senha apareceu na saída")
+	}
+	if _, err := login(pw); err == nil {
+		t.Fatal("a senha antiga ainda entra")
+	}
+	if _, err := login(next); err != nil {
+		t.Fatalf("a senha nova não entra: %v", err)
+	}
+	if err := a.Logout(ctx, before.Token); err == nil {
+		t.Fatal("a sessão antiga continuou valendo")
+	}
+	for name, args := range map[string][]string{
+		"login inexistente": {"reset-owner", "-login", "ninguem-" + ids.New()[:8] + "@teste.invalid"},
+		"sem login":         {"reset-owner"},
+	} {
+		if err := run(ctx, args, env(next), &bytes.Buffer{}); err == nil {
+			t.Fatalf("%s deveria falhar", name)
+		}
+	}
+	if err := run(ctx, []string{"reset-owner", "-login", email}, env("curta"), &bytes.Buffer{}); err == nil {
+		t.Fatal("senha curta deveria ser recusada")
+	}
+}

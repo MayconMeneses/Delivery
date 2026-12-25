@@ -23,7 +23,7 @@ async function submit() {
       const min = Math.max(1, Math.ceil((e.retryAfter ?? 60) / 60))
       error.value = `Muitas tentativas. Aguarde cerca de ${min} min e tente de novo.`
     } else if (e instanceof ApiError && e.status === 401) {
-      error.value = 'E-mail ou senha incorretos.'
+      error.value = 'E-mail, celular ou senha incorretos.'
     } else if (e instanceof ApiError) {
       error.value = e.message
     } else {
@@ -47,13 +47,14 @@ async function submit() {
       </p>
       <p v-if="error" class="alert alert-error" role="alert">{{ error }}</p>
       <div class="field">
-        <label for="email">E-mail</label>
-        <input id="email" v-model.trim="email" type="email" autocomplete="username" required />
+        <label for="email">E-mail ou celular com DDD</label>
+        <input id="email" v-model.trim="email" type="text" autocapitalize="none" spellcheck="false" autocomplete="username" required />
       </div>
       <div class="field">
         <label for="password">Senha</label>
         <input id="password" v-model="password" type="password" autocomplete="current-password" required />
       </div>
+      <p class="muted">Esqueceu a senha? Peça um link novo a quem cuida da loja.</p>
       <button class="btn btn-primary btn-big" type="submit" :disabled="busy || !email || !password">
         {{ busy ? 'Entrando…' : 'Entrar' }}
       </button>

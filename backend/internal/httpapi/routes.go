@@ -107,6 +107,7 @@ func (s *server) routes(mux *http.ServeMux) {
 		})
 	})
 
+	s.teamRoutes(mux)
 	s.customerRoutes(mux)
 	s.orderRoutes(mux)
 	s.orderLinkRoutes(mux)

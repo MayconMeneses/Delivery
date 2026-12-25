@@ -59,7 +59,7 @@ http://127.0.0.1:8081 {
 		handle {
 			header Cache-Control "no-cache"
 			# Telas do painel: as rotas de frontend/src/router.ts (caddyfile.test.ts confere). Fora delas, 404.
-			@app path / /login /login/ /painel /painel/ /financeiro /financeiro/ /entregador /entregador/ /senha /senha/
+			@app path / /login /login/ /acesso /acesso/ /painel /painel/ /financeiro /financeiro/ /equipe /equipe/ /entregador /entregador/ /senha /senha/
 			rewrite @app /index.html
 			rewrite /acompanhar/ /acompanhar.html
 			# {path}.html: /acompanhar é a página do cliente (acompanhar.html), separada do painel.

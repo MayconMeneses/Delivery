@@ -3,6 +3,7 @@ package tenancy
 
 import (
 	"context"
+	"crypto/rand"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -19,8 +20,11 @@ var validRoles = map[string]bool{
 	"owner": true, "manager": true, "dispatcher": true, "attendant": true, "courier": true, "auditor": true,
 }
 
+// NewUser: a pessoa entra com e-mail ou celular (ao menos um). Sem senha, ela mesma escolhe depois,
+// pelo link de acesso.
 type NewUser struct {
 	Email    string
+	Phone    string
 	Name     string
 	Password string
 }
@@ -54,20 +58,45 @@ func Provision(ctx context.Context, pool *pgxpool.Pool, tenantName string, owner
 	return out, err
 }
 
+// Contact valida e normaliza o que a pessoa usa para entrar.
+func Contact(rawEmail, rawPhone string) (email, phone string, err error) {
+	email, phone = access.NormalizeEmail(rawEmail), access.NormalizePhone(rawPhone)
+	switch {
+	case email == "" && strings.TrimSpace(rawEmail) != "":
+		return "", "", apperr.New(apperr.ErrInvalid, "e-mail inválido")
+	case phone == "" && strings.TrimSpace(rawPhone) != "":
+		return "", "", apperr.New(apperr.ErrInvalid, "celular inválido: informe o DDD e os 9 números")
+	case email == "" && phone == "":
+		return "", "", apperr.New(apperr.ErrInvalid, "informe o e-mail ou o celular")
+	}
+	return email, phone, nil
+}
+
 // CreateUser cria a identidade global. O ID vem do Go porque a política de leitura
 // de users ainda não enxerga um usuário sem vínculo (sem RETURNING).
 func CreateUser(ctx context.Context, tx pgx.Tx, u NewUser) (string, error) {
-	email := strings.ToLower(strings.TrimSpace(u.Email))
-	if !strings.Contains(email, "@") || strings.TrimSpace(u.Name) == "" {
-		return "", apperr.New(apperr.ErrInvalid, "e-mail e nome são obrigatórios")
+	email, phone, err := Contact(u.Email, u.Phone)
+	if err != nil {
+		return "", err
 	}
-	hash, err := access.HashPassword(u.Password)
+	if strings.TrimSpace(u.Name) == "" {
+		return "", apperr.New(apperr.ErrInvalid, "nome é obrigatório")
+	}
+	// Sem senha, grava a de um segredo descartado: o login recusa no mesmo tempo dos outros e não
+	// revela que a conta existe.
+	password := u.Password
+	if password == "" {
+		password = rand.Text()
+	}
+	hash, err := access.HashPassword(password)
 	if err != nil {
 		return "", apperr.New(apperr.ErrInvalid, "%v", err)
 	}
 	id := ids.New()
-	_, err = tx.Exec(ctx, `INSERT INTO app.users (id, email, name, password_hash) VALUES ($1, $2, $3, $4)`,
-		id, email, strings.TrimSpace(u.Name), hash)
+	_, err = tx.Exec(ctx, `
+		INSERT INTO app.users (id, email, phone, name, password_hash, password_set_at)
+		VALUES ($1, nullif($2, ''), nullif($3, ''), $4, $5, CASE WHEN $6 THEN now() END)`,
+		id, email, phone, strings.TrimSpace(u.Name), hash, u.Password != "")
 	if err != nil {
 		return "", apperr.FromDB(err)
 	}

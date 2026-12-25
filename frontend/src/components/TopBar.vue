@@ -37,6 +37,7 @@ async function logout() {
     <nav v-if="can('finance.read')" class="nav" aria-label="Seções">
       <RouterLink :to="{ name: 'panel' }">Pedidos</RouterLink>
       <RouterLink :to="{ name: 'finance' }">Financeiro</RouterLink>
+      <RouterLink v-if="can('users.manage')" :to="{ name: 'team' }">Equipe</RouterLink>
     </nav>
     <div class="account">
       <RouterLink :to="{ name: 'password' }">Senha</RouterLink>

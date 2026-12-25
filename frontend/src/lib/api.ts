@@ -101,6 +101,22 @@ export interface Order {
   suggested_fee_cents: number | null
 }
 
+/** Pessoa da equipe (D-14). email e phone vazios quando ela não usa aquele jeito de entrar. */
+export interface TeamMember {
+  user_id: string; name: string; email: string; phone: string; role: Role
+  status: 'pending' | 'active' | 'inactive'
+  version: number
+  can_manage: boolean
+}
+export interface Team {
+  members: TeamMember[]
+  roles: Role[]
+  unlinked_couriers: { id: string; name: string; phone: string }[]
+}
+export interface TeamInput { name: string; role: string; email: string; phone: string; courier_id?: string }
+export interface AccessLink { code: string; expires_at: string; store_name: string; name: string; phone: string }
+export interface AccessLinkView { store_name: string; name: string; logins: string[] }
+
 /** Preço da entrega num bairro ou localidade (D-13). */
 export interface DeliveryFee { id: string; place: string; city: string; fee_cents: number; version: number }
 export interface DeliveryFeeTable {
@@ -286,6 +302,20 @@ export const api = {
   changePassword: (current_password: string, new_password: string) =>
     request<void>('POST', '/api/v1/auth/password', { current_password, new_password }),
   me: () => request<Me>('GET', '/api/v1/me'),
+
+  team: () => request<Team>('GET', '/api/v1/team'),
+  createMember: (m: TeamInput, key: string) => request<TeamMember>('POST', '/api/v1/team', m, key),
+  updateMember: (m: TeamMember, next: TeamInput, key: string) =>
+    request<TeamMember>('PUT', `/api/v1/team/${enc(m.user_id)}`, { ...next, expected_version: m.version }, key),
+  setMemberAccess: (m: TeamMember, action: 'deactivate' | 'reactivate', key: string) =>
+    request<TeamMember>('POST', `/api/v1/team/${enc(m.user_id)}/${action}`, { expected_version: m.version }, key),
+  /** Sem chave de reenvio: o código só existe nesta resposta. Repetir cancela o link anterior. */
+  createAccessLink: (id: string) => request<AccessLink>('POST', `/api/v1/team/${enc(id)}/access-link`),
+  disconnectMember: (id: string) =>
+    request<{ revoked: number }>('POST', `/api/v1/users/${enc(id)}/sessions/revoke`, { reason: 'desconectado pela tela Equipe' }),
+  openAccessLink: (code: string) => request<AccessLinkView>('POST', '/api/v1/public/access-link', { code }),
+  useAccessLink: (code: string, password: string) =>
+    request<void>('POST', '/api/v1/public/access-link/password', { code, password }),
 
   searchCustomers: (q: string) => request<Customer[]>('GET', '/api/v1/customers?q=' + enc(q)),
   createCustomer: (c: { name: string; phone: string }, key: string) =>

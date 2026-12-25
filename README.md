@@ -111,6 +111,8 @@ cd frontend; npm install; npm run dev   # http://localhost:5173
 ```
 
 Usuários do seed: `dono@demo.invalid` (painel) e `entregador@demo.invalid` (tela do entregador), ambos com a senha escolhida.
+
+O resto da equipe é cadastrado na tela **Equipe** (dono ou gerente), que gera um link de uso único para a pessoa escolher a senha. Se o proprietário esquecer a dele: `go run ./cmd/tenant reset-owner -login <e-mail ou celular>`, com a senha nova em `DELIVERY_OWNER_PASSWORD`. Detalhes em `docs/d14-login-da-equipe.md`.
 Testes do frontend: `npm test`; checagem de tipos: `npm run typecheck`.
 
 ## Imagens de produção

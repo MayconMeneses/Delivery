@@ -14,6 +14,9 @@ var publicRoutes = map[string]bool{
 	"GET /api/v1/openapi.yaml":         true,
 	"POST /api/v1/auth/login":          true,
 	"POST /api/v1/public/order-status": true, // link do cliente (D-12): só com o código do link
+	// Link de acesso da equipe (D-14): só com o código do link.
+	"POST /api/v1/public/access-link":          true,
+	"POST /api/v1/public/access-link/password": true,
 }
 
 // Rotas que o entregador pode usar (o resto deve responder 403 para ele).

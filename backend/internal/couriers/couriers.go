@@ -61,6 +61,19 @@ func SetStatus(ctx context.Context, tx pgx.Tx, actor, id, status string) (Courie
 	if !validStatus[status] {
 		return Courier{}, apperr.New(apperr.ErrInvalid, "situação desconhecida: %s", status)
 	}
+	if status != "inactive" {
+		// Quem perdeu o acesso não recebe entrega: não teria como registrar os passos.
+		var blocked bool
+		if err := tx.QueryRow(ctx, `
+			SELECT EXISTS (SELECT 1 FROM app.couriers c
+			  JOIN app.memberships m ON m.tenant_id = c.tenant_id AND m.user_id = c.user_id
+			 WHERE c.id = $1 AND (m.revoked_at IS NOT NULL OR m.role <> 'courier'))`, id).Scan(&blocked); err != nil {
+			return Courier{}, apperr.FromDB(err)
+		}
+		if blocked {
+			return Courier{}, apperr.New(apperr.ErrConflict, "este entregador está sem acesso; reative na tela Equipe")
+		}
+	}
 	c, err := scan(tx.QueryRow(ctx, `
 		UPDATE app.couriers SET status = $2, version = version + 1 WHERE id = $1 RETURNING `+cols, id, status))
 	if err != nil {
