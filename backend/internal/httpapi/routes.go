@@ -355,6 +355,16 @@ func (s *server) orderRoutes(mux *http.ServeMux) {
 			return orders.ListActive(ctx, tx, 200)
 		})
 	})
+	s.handle(mux, "GET", "/api/v1/order-history", func(w http.ResponseWriter, r *http.Request) {
+		s.query(w, r, one(access.OrdersRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
+			v := r.URL.Query()
+			q, err := orders.ParseHistory(v.Get("from"), v.Get("to"), v.Get("q"), v.Get("page"))
+			if err != nil {
+				return nil, err
+			}
+			return orders.History(ctx, tx, q)
+		})
+	})
 	s.handle(mux, "GET", "/api/v1/orders/{id}", func(w http.ResponseWriter, r *http.Request) {
 		s.query(w, r, one(access.OrdersRead), func(ctx context.Context, tx pgx.Tx, _ auth.Principal) (any, error) {
 			return orders.Get(ctx, tx, r.PathValue("id"))

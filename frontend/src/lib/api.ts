@@ -136,6 +136,21 @@ export interface BoardItem extends Order {
   customer_name: string
 }
 
+/** Pedido no histórico: como no painel, mais quando entrou e como terminou. */
+export interface HistoryItem extends BoardItem {
+  created_at: string
+  finished_at: string | null
+  cancel_reason: string
+  failure_reason: string
+}
+export interface HistoryPage {
+  from: string; to: string; timezone: string
+  total: number; page_size: number
+  orders: HistoryItem[]
+  /** Marca da próxima página; vazia na última. */
+  next: string
+}
+
 export interface Courier { id: string; user_id?: string; name: string; phone: string; vehicle: string; status: string; version: number }
 export interface Delivery { id: string; order_id: string; status: string; courier_id?: string; failure_reason?: string; version: number }
 
@@ -355,6 +370,8 @@ export const api = {
     request<DeliveryFee>('POST', `/api/v1/delivery-fees/${enc(f.id)}/remove`, { expected_version: f.version }, key),
 
   board: () => request<BoardItem[]>('GET', '/api/v1/orders'),
+  orderHistory: (p: { from: string; to: string; q: string; page: string }) =>
+    request<HistoryPage>('GET', '/api/v1/order-history?' + new URLSearchParams(p).toString()),
   createOrder: (o: {
     customer_id: string; address_id: string; items: OrderItemInput[]
     delivery_fee_cents: number; payment_method: string; notes?: string

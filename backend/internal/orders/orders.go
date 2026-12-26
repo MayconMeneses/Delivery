@@ -122,12 +122,17 @@ const cols = `id, customer_id, status, subtotal_cents, delivery_fee_cents, total
 	CASE WHEN addr_location IS NULL THEN NULL ELSE public.ST_X(addr_location::public.geometry) END,
 	addr_source, addr_quality, version, suggested_fee_cents`
 
+// dest devolve os destinos na ordem de cols.
+func (o *Order) dest() []any {
+	a := &o.Address
+	return []any{&o.ID, &o.CustomerID, &o.Status, &o.SubtotalCents, &o.DeliveryFeeCents, &o.TotalCents,
+		&o.PaymentMethod, &o.PaymentStatus, &a.SourceAddressID, &a.Street, &a.Number, &a.Complement, &a.District,
+		&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version, &o.SuggestedFeeCents}
+}
+
 func scan(row pgx.Row) (Order, error) {
 	var o Order
-	a := &o.Address
-	err := row.Scan(&o.ID, &o.CustomerID, &o.Status, &o.SubtotalCents, &o.DeliveryFeeCents, &o.TotalCents,
-		&o.PaymentMethod, &o.PaymentStatus, &a.SourceAddressID, &a.Street, &a.Number, &a.Complement, &a.District,
-		&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version, &o.SuggestedFeeCents)
+	err := row.Scan(o.dest()...)
 	return o, apperr.FromDB(err)
 }
 
@@ -254,14 +259,21 @@ type BoardItem struct {
 	CustomerName    string `json:"customer_name"`
 }
 
+// boardCols: entrega (d) e cliente do pedido (o); deliveryDest devolve os destinos nesta ordem.
+const boardCols = `d.id, d.status, d.version, coalesce(d.courier_id::text, ''),
+		       (SELECT c.name FROM app.customers c WHERE c.id = o.customer_id)`
+
+func (b *BoardItem) deliveryDest() []any {
+	return []any{&b.DeliveryID, &b.DeliveryStatus, &b.DeliveryVersion, &b.CourierID, &b.CustomerName}
+}
+
 // ListActive devolve os pedidos em aberto do tenant (painel), por prioridade e chegada.
 func ListActive(ctx context.Context, tx pgx.Tx, limit int) ([]BoardItem, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
 	rows, err := tx.Query(ctx, `
-		SELECT o.*, d.id, d.status, d.version, coalesce(d.courier_id::text, ''),
-		       (SELECT c.name FROM app.customers c WHERE c.id = o.customer_id)
+		SELECT o.*, `+boardCols+`
 		  FROM (SELECT `+cols+`, id AS oid, priority AS opri, created_at AS ocreated
 		          FROM app.orders
 		         WHERE status IN ('received', 'preparing', 'ready', 'out_for_delivery', 'delivery_failed')) o
@@ -275,15 +287,10 @@ func ListActive(ctx context.Context, tx pgx.Tx, limit int) ([]BoardItem, error) 
 	out := []BoardItem{}
 	for rows.Next() {
 		var b BoardItem
-		o := &b.Order
-		a := &o.Address
 		var oid string
 		var pri int16
 		var created time.Time
-		if err := rows.Scan(&o.ID, &o.CustomerID, &o.Status, &o.SubtotalCents, &o.DeliveryFeeCents, &o.TotalCents,
-			&o.PaymentMethod, &o.PaymentStatus, &a.SourceAddressID, &a.Street, &a.Number, &a.Complement, &a.District,
-			&a.City, &a.State, &a.PostalCode, &a.Reference, &a.Lat, &a.Lng, &a.Source, &a.Quality, &o.Version, &o.SuggestedFeeCents,
-			&oid, &pri, &created, &o.DeliveryID, &b.DeliveryStatus, &b.DeliveryVersion, &b.CourierID, &b.CustomerName); err != nil {
+		if err := rows.Scan(append(append(b.Order.dest(), &oid, &pri, &created), b.deliveryDest()...)...); err != nil {
 			return nil, apperr.FromDB(err)
 		}
 		out = append(out, b)

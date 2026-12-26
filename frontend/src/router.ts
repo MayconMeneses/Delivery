@@ -8,6 +8,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
     { path: '/acesso', name: 'access', component: () => import('./views/AccessView.vue'), meta: { public: true } },
     { path: '/painel', name: 'panel', component: () => import('./views/PanelView.vue'), meta: { roles: ['owner', 'manager', 'dispatcher', 'attendant', 'auditor'] } },
+    { path: '/historico', name: 'history', component: () => import('./views/HistoryView.vue'), meta: { roles: ['owner', 'manager', 'dispatcher', 'attendant', 'auditor'] } },
     { path: '/financeiro', name: 'finance', component: () => import('./views/FinanceView.vue'), meta: { roles: ['owner', 'manager', 'auditor'] } },
     { path: '/equipe', name: 'team', component: () => import('./views/TeamView.vue'), meta: { roles: ['owner', 'manager'] } },
     { path: '/entregador', name: 'courier', component: () => import('./views/CourierView.vue'), meta: { roles: ['courier'] } },

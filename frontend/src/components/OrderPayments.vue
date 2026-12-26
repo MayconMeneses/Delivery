@@ -6,9 +6,10 @@ import { withIntent } from '../lib/intent'
 import { formatCents, parseReais, timeHM } from '../lib/format'
 import { methodLabel, remaining, validatePayment, type PaymentMethod } from '../lib/payment'
 import { reversalProblem } from '../lib/finance'
+import { dateTimeIn } from '../lib/history'
 import { can } from '../lib/session'
 
-const props = defineProps<{ orderId: string; totalCents: number }>()
+const props = defineProps<{ orderId: string; totalCents: number; /** Fuso da loja: mostra também o dia (pedidos antigos). */ timezone?: string }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const entries = ref<PaymentEntry[]>([])
@@ -101,7 +102,7 @@ onMounted(() => { void load() })
             <span>{{ e.kind === 'reversal' ? 'Estorno' : 'Recebimento' }} · {{ methodLabel[e.method] }}</span>
             <span class="grow" />
             <strong>{{ formatCents(e.amount_cents) }}</strong>
-            <span class="muted">{{ timeHM(new Date(e.recorded_at)) }}</span>
+            <span class="muted">{{ timezone ? dateTimeIn(e.recorded_at, timezone) : timeHM(new Date(e.recorded_at)) }}</span>
           </div>
           <div v-if="e.reason" class="muted">Motivo: {{ e.reason }}</div>
           <div v-if="e.reversed_by" class="muted">Estornado</div>

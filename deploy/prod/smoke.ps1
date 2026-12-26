@@ -124,10 +124,10 @@ try {
   Check 'arquivos do painel e saúde pelo proxy' (($as.StatusCode -eq 200) -and ("$($as.Headers['Cache-Control'])" -match 'immutable') -and (($codes -join ',') -eq '200,200,404,200')) ($codes -join ',')
   $nf = Invoke-WebRequest "$site/nao-existe" -SkipCertificateCheck -SkipHttpErrorCheck
   $lost = Invoke-WebRequest "$site/assets/nao-existe.js" -SkipCertificateCheck -SkipHttpErrorCheck
-  $codes = foreach ($u in '/', '/login', '/financeiro', '/entregador/', '/senha', '/acompanhar/') { curl.exe -sk -o NUL -w '%{http_code}' "$site$u" }
+  $codes = foreach ($u in '/', '/login', '/historico', '/financeiro', '/entregador/', '/senha', '/acompanhar/') { curl.exe -sk -o NUL -w '%{http_code}' "$site$u" }
   Check 'endereço inexistente: 404 com página própria; telas seguem 200' (($nf.StatusCode -eq 404) -and ($nf.Content -match '<title>Página não encontrada</title>') -and
     ("$($nf.Headers['Content-Security-Policy'])" -match "frame-ancestors 'none'") -and ("$($lost.Headers['Cache-Control'])" -eq 'no-cache') -and
-    (($codes -join ',') -eq '200,200,200,200,200,200')) "$($nf.StatusCode); $($codes -join ',')"
+    (($codes -join ',') -eq '200,200,200,200,200,200,200')) "$($nf.StatusCode); $($codes -join ',')"
   $ws = curl.exe -sk --http1.1 --max-time 3 -o NUL -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' `
     -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' -H 'Origin: https://painel.teste.invalid' -H "Cookie: $(("$($last.Headers['Set-Cookie'])" -split ';')[0])" "$site/api/v1/events"
   Check 'tempo real (WebSocket) pelo proxy' ($ws -eq '101') $ws
