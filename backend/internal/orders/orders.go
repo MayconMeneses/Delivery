@@ -247,6 +247,7 @@ func Cancel(ctx context.Context, tx pgx.Tx, actor, id, reason string, expectedVe
 // BoardItem é uma linha do painel de despacho: pedido mais a situação da entrega.
 type BoardItem struct {
 	Order
+	Contents
 	DeliveryStatus  string `json:"delivery_status"`
 	DeliveryVersion int32  `json:"delivery_version"`
 	CourierID       string `json:"courier_id,omitempty"`
@@ -287,5 +288,20 @@ func ListActive(ctx context.Context, tx pgx.Tx, limit int) ([]BoardItem, error) 
 		}
 		out = append(out, b)
 	}
-	return out, apperr.FromDB(rows.Err())
+	if err := rows.Err(); err != nil {
+		return nil, apperr.FromDB(err)
+	}
+	rows.Close() // a conexão da transação só aceita a próxima consulta com esta encerrada
+	ids := make([]string, len(out))
+	for i := range out {
+		ids[i] = out[i].ID
+	}
+	contents, err := ListContents(ctx, tx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range out {
+		out[i].Contents = contents[out[i].ID]
+	}
+	return out, nil
 }

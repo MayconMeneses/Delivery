@@ -288,7 +288,7 @@ async function run(fn: () => Promise<void>) {
             <option v-for="(l, k) in paymentMethod" :key="k" :value="k">{{ l }}</option>
           </select>
         </div>
-        <div class="field span2"><label for="notes">Observações</label><input id="notes" v-model="notes" maxlength="500" /></div>
+        <div class="field span2"><label for="notes">Observações</label><input id="notes" v-model="notes" maxlength="500" aria-describedby="notes-hint" /><span id="notes-hint" class="muted">Aparece no painel e para o entregador.</span></div>
       </div>
       <p class="total">
         Total: <strong>{{ parsed.valid ? formatCents(parsed.total) : '—' }}</strong>

@@ -7,6 +7,7 @@ import { addressLine, formatCents, parseReais, shortId } from '../lib/format'
 import { methodLabel, needsCollection, type Payment, type PaymentMethod, remaining, suggestedMethod, validatePayment } from '../lib/payment'
 import { deliveryStatus, label, paymentMethod } from '../lib/labels'
 import DoorPointButton from './DoorPointButton.vue'
+import OrderContents from './OrderContents.vue'
 
 const props = defineProps<{ task: CourierTask }>()
 const emit = defineEmits<{ changed: [message?: string] }>()
@@ -125,6 +126,8 @@ function fail() {
         <span v-else class="muted">sem localização confirmada</span>
       </div>
     </div>
+
+    <OrderContents :items="task.items" :notes="task.notes" />
 
     <p class="pay" :class="{ collect: toCollect }">
       <template v-if="toCollect">

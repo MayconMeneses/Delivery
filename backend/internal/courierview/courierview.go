@@ -16,6 +16,12 @@ import (
 	"github.com/delivery/backend/internal/routing"
 )
 
+// Item: o que conferir na sacola. Sem o preço de cada um; o valor a cobrar já vai no total.
+type Item struct {
+	Description string `json:"description"`
+	Quantity    int32  `json:"quantity"`
+}
+
 type Task struct {
 	Delivery      deliveries.Delivery    `json:"delivery"`
 	OrderStatus   string                 `json:"order_status"`
@@ -27,6 +33,8 @@ type Task struct {
 	ReceivedCents int64  `json:"received_cents"`
 	CustomerName  string `json:"customer_name"`
 	CustomerPhone string `json:"customer_phone"`
+	Items         []Item `json:"items"`
+	Notes         string `json:"notes"`
 	// StopPosition é a ordem na rota vigente; nil = fora de rota planejada.
 	StopPosition *int `json:"stop_position"`
 }
@@ -38,6 +46,14 @@ func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 		return nil, err
 	}
 	positions, err := routing.StopPositions(ctx, tx, userID)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(ds))
+	for i, d := range ds {
+		ids[i] = d.OrderID
+	}
+	contents, err := orders.ListContents(ctx, tx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -59,11 +75,16 @@ func Tasks(ctx context.Context, tx pgx.Tx, userID string) ([]Task, error) {
 		if pos, ok := positions[d.ID]; ok {
 			stop = &pos
 		}
+		items := make([]Item, 0, len(contents[o.ID].Items))
+		for _, it := range contents[o.ID].Items {
+			items = append(items, Item{Description: it.Description, Quantity: it.Quantity})
+		}
 		out = append(out, Task{
 			StopPosition: stop,
 			Delivery:     d, OrderStatus: o.Status, Address: o.Address, TotalCents: o.TotalCents,
 			PaymentMethod: o.PaymentMethod, PaymentStatus: o.PaymentStatus, ReceivedCents: received,
 			CustomerName: c.Name, CustomerPhone: c.Phone,
+			Items: items, Notes: contents[o.ID].Notes,
 		})
 	}
 	// Primeiro a sequência da rota; o que estiver fora dela vai para o fim.

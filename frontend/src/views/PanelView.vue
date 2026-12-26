@@ -115,6 +115,6 @@ onMounted(() => { void load() })
 .chip { min-height: 36px; padding: .3rem .75rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-weight: 600; }
 .chip[aria-pressed="true"] { background: var(--brand); color: #fff; border-color: var(--brand); }
 .n { opacity: .75; font-weight: 500; }
-.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: .75rem; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: .75rem; align-items: start; }
 .empty { display: grid; gap: .25rem; text-align: center; padding: 2rem 1rem; }
 </style>

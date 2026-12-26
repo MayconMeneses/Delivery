@@ -124,7 +124,12 @@ export interface DeliveryFeeTable {
   unpriced: { place: string; city: string; addresses: number }[]
 }
 
+/** Linha do pedido. O entregador não recebe o preço de cada item. */
+export interface OrderLine { description: string; quantity: number; unit_price_cents?: number }
+
 export interface BoardItem extends Order {
+  items: OrderLine[]
+  notes: string
   delivery_status: string
   delivery_version: number
   courier_id?: string
@@ -145,6 +150,9 @@ export interface CourierTask {
   received_cents?: number
   customer_name: string
   customer_phone: string
+  /** Ausentes na lista guardada no aparelho por uma versão anterior. */
+  items?: OrderLine[]
+  notes?: string
   /** Ordem na rota vigente; null = fora de rota planejada. */
   stop_position: number | null
 }

@@ -2039,6 +2039,19 @@ components:
             delivery_version: { type: integer }
             courier_id: { type: string, format: uuid }
             customer_name: { type: string }
+            items:
+              type: array
+              description: O que o cliente pediu, na ordem digitada
+              items:
+                type: object
+                additionalProperties: false
+                required: [description, quantity, unit_price_cents]
+                properties:
+                  description: { type: string }
+                  quantity: { type: integer, minimum: 1 }
+                  unit_price_cents: { type: integer, minimum: 0 }
+            notes: { type: string, description: Observação do pedido; vazia quando não há }
+          required: [items, notes]
     DeliveryStatus:
       type: string
       enum: [pending, assigned, picked_up, in_transit, delivered, failed, cancelled]
@@ -2219,6 +2232,17 @@ components:
         received_cents: { type: integer, description: Já registrado como recebido (soma dos lançamentos) }
         customer_name: { type: string }
         customer_phone: { type: string }
+        items:
+          type: array
+          description: O que conferir na sacola; sem o preço de cada item
+          items:
+            type: object
+            additionalProperties: false
+            required: [description, quantity]
+            properties:
+              description: { type: string }
+              quantity: { type: integer, minimum: 1 }
+        notes: { type: string, description: Observação do pedido; vazia quando não há }
         stop_position: { type: [integer, "null"], minimum: 1, description: Ordem na rota vigente; null fora de rota }
     EstablishmentLocation:
       type: object

@@ -5,6 +5,7 @@ import { withIntent } from '../lib/intent'
 import { addressLine, formatCents, shortId } from '../lib/format'
 import { courierStatus, deliveryStatus, label, orderStatus, paymentMethod } from '../lib/labels'
 import { can } from '../lib/session'
+import OrderContents from './OrderContents.vue'
 import OrderLink from './OrderLink.vue'
 import OrderPayments from './OrderPayments.vue'
 
@@ -94,6 +95,8 @@ function cancel() {
       </div>
       <div v-if="assignedName" class="muted">Entregador: <strong>{{ assignedName }}</strong></div>
     </div>
+
+    <OrderContents :items="o.items" :notes="o.notes" />
 
     <div v-if="can('finance.read')">
       <button class="btn-link" type="button" :aria-expanded="showPayments" @click="showPayments = !showPayments">
