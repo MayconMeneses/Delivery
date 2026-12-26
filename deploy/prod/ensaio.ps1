@@ -36,7 +36,7 @@ function Set-EnsaioEnv([string]$Image, [string]$WebImage, [string]$DbImage, [int
 }
 
 # Mostra o que aconteceu antes de tudo ser apagado.
-function Show-Logs { docker @compose ps -a 2>&1 | Out-Host; docker @compose logs --tail 25 db backup web api 2>&1 | Out-Host }
+function Show-Logs { docker @compose ps -a 2>&1 | Out-Host; docker @compose logs --tail 25 db backup cleanup web api 2>&1 | Out-Host }
 
 # Apaga só o que é deste ensaio (contêineres, rede e volumes do projeto; o mapa é externo e fica).
 function Remove-Ensaio {

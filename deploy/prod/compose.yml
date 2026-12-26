@@ -115,6 +115,32 @@ services:
       # Só nesta máquina, para conferência: quem atende a internet é o serviço web.
       - "127.0.0.1:${DELIVERY_API_PORT:-8080}:8080"
 
+  # Limpeza diária dos dados com prazo de guarda (LGPD): roda ao subir e a cada 24 h. Fica fora da API porque usa a
+  # senha do migrador, que o serviço exposto não deve ter. Depois de restaurar um backup, reinicie este serviço:
+  # a cópia pode trazer de volta o que já tinha sido apagado.
+  cleanup:
+    image: ${DELIVERY_API_IMAGE:?defina DELIVERY_API_IMAGE=delivery-api:<commit>}
+    entrypoint: ["/delivery-cleanup"]
+    command: ["daemon"]
+    restart: unless-stopped
+    environment:
+      DELIVERY_MIGRATOR_DSN: ${DELIVERY_MIGRATOR_DSN:?defina em prod.local.env}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    read_only: true
+    tmpfs: ["/tmp:mode=700,uid=65534,gid=65534"] # hora da última limpeza; sem o dono, após reiniciar a pasta vira do root
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    pids_limit: 64
+    healthcheck: # no lugar da verificação da imagem, que pergunta à API
+      test: ["CMD", "/delivery-cleanup", "healthcheck"]
+      interval: 60s
+      timeout: 5s
+      start_period: 60s
+      start_interval: 2s
+      retries: 3
+
   web:
     image: ${DELIVERY_WEB_IMAGE:?defina DELIVERY_WEB_IMAGE=delivery-web:<commit>}
     pull_policy: never

@@ -90,10 +90,9 @@ $env:DELIVERY_MIGRATOR_DSN="postgres://delivery_migrator:dev_migrator_pw@localho
 go run ./cmd/seed-lai
 # base OFICIAL da região inicial (Croatá-CE, IBGE: distritos, bairros, comunidades e ruas)
 go run ./cmd/load-lai
-# retenção LGPD: apaga pontos da porta pendentes/recusados com mais de 180 dias (rodar 1x por dia)
-go run ./cmd/purge-observations
-# retenção LGPD: apaga o trajeto dos entregadores com mais de 30 dias (rodar 1x por dia)
-go run ./cmd/purge-positions
+# retenção LGPD: apaga pontos da porta pendentes/recusados com mais de 180 dias e o trajeto dos entregadores com
+# mais de 30 dias (em produção, o serviço cleanup faz isso todo dia; aqui, quando quiser)
+go run ./cmd/cleanup
 # assinatura (operador da plataforma, nunca o estabelecimento): situação e uso do mês, "pago até", preço
 go run ./cmd/billing status
 go run ./cmd/billing pay -tenant <id> -until 2027-01-31 -receipt "<id do Pix>" -by "<seu nome>"

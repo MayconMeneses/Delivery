@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $project = 'delivery-prodtest'
 . "$PSScriptRoot/ensaio.ps1" # senhas só em memória, Check, $compose
 if ($SolverImage) { $compose += @('--profile', 'rotas') }
-$expected = $SolverImage ? 34 : 27
+$expected = $SolverImage ? 36 : 29
 
 try {
   Set-EnsaioEnv -Image $Image -WebImage $WebImage -DbImage $DbImage -ApiPort $Port -HttpPort $HttpPort -HttpsPort $HttpsPort
@@ -156,6 +156,30 @@ try {
   Check 'RLS forçado em todas as tabelas' ($rls -eq '0') "tabelas sem RLS: $rls"
   $roles = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc "select rolname||':'||rolsuper::int||rolbypassrls::int from pg_roles where rolname in ('delivery_app','delivery_migrator') order by 1"
   Check 'papéis sem superusuário nem BYPASSRLS' (($roles -join ',') -eq 'delivery_app:00,delivery_migrator:00') ($roles -join ',')
+
+  # Limpeza diária: vencidos e recentes gravados direto no banco (sem gatilhos nem chaves, só neste ensaio); ao
+  # reiniciar, o serviço apaga os vencidos e deixa os recentes e o ponto aceito, que não tem prazo.
+  $seed = @"
+set session_replication_role = replica;
+insert into app.address_observations (tenant_id, address_id, delivery_id, observed_by, location, accuracy_m, observed_at, status, reviewed_at)
+select t.id, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), public.ST_SetSRID(public.ST_MakePoint(-40.9, -4.4), 4326)::public.geography, 8,
+  now() - make_interval(days => v.d), v.s, case when v.s = 'pending' then null else now() end
+from app.tenants t, (values ('pending', 181), ('rejected', 181), ('accepted', 181), ('pending', 179)) v(s, d);
+insert into app.courier_positions (tenant_id, courier_id, location, accuracy_m, received_at)
+select t.id, gen_random_uuid(), public.ST_SetSRID(public.ST_MakePoint(-40.9, -4.4), 4326)::public.geography, 8, now() - make_interval(days => v.d)
+from app.tenants t, (values (31), (29)) v(d);
+"@
+  $left = "select (select string_agg(status || ' ' || (now()::date - observed_at::date), ', ' order by status, observed_at) from app.address_observations) || ' | ' || (select string_agg((now()::date - received_at::date)::text, ', ' order by received_at) from app.courier_positions)"
+  $seed | docker exec -i "$project-db-1" psql -U delivery_admin -d delivery -v ON_ERROR_STOP=1 -q | Out-Null
+  $before = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc $left
+  docker restart "$project-cleanup-1" | Out-Null
+  $ch = ''; $t2 = Get-Date
+  while ($ch -ne 'healthy' -and ((Get-Date) - $t2).TotalSeconds -lt 30) { Start-Sleep -Milliseconds 500; $ch = docker inspect -f '{{.State.Health.Status}}' "$project-cleanup-1" }
+  $after = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc $left
+  Check 'limpeza diária apaga só o que venceu' (($before -eq 'accepted 181, pending 181, pending 179, rejected 181 | 31, 29') -and
+    ($after -eq 'accepted 181, pending 179 | 29')) "antes: $before; depois: $after"
+  $cport = docker port "$project-cleanup-1"
+  Check 'limpeza diária saudável e sem porta publicada' (($ch -eq 'healthy') -and -not $cport) "$ch $cport"
 
   $user = docker inspect -f '{{.Config.User}}' $Image
   Check 'imagem sem root' ($user -eq '65534:65534') $user

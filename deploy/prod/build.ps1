@@ -25,6 +25,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'build do migrador falhou' }
     go build -trimpath -ldflags '-s -w' -o "$out/delivery-tenant" ./cmd/tenant
     if ($LASTEXITCODE -ne 0) { throw 'build do cadastro de estabelecimento falhou' }
+    go build -trimpath -ldflags '-s -w' -o "$out/delivery-cleanup" ./cmd/cleanup
+    if ($LASTEXITCODE -ne 0) { throw 'build da limpeza diária falhou' }
   } finally {
     Pop-Location
     Remove-Item Env:CGO_ENABLED, Env:GOOS, Env:GOARCH
