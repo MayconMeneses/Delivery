@@ -168,16 +168,20 @@ from app.tenants t, (values ('pending', 181), ('rejected', 181), ('accepted', 18
 insert into app.courier_positions (tenant_id, courier_id, location, accuracy_m, received_at)
 select t.id, gen_random_uuid(), public.ST_SetSRID(public.ST_MakePoint(-40.9, -4.4), 4326)::public.geography, 8, now() - make_interval(days => v.d)
 from app.tenants t, (values (31), (29)) v(d);
+insert into app.sessions (id, tenant_id, user_id, token_hash, created_at, expires_at)
+select gen_random_uuid(), t.id, gen_random_uuid(), repeat('a', 64), now() - interval '7 months 1 day', now() - interval '7 months' from app.tenants t;
+insert into app.idempotency_keys (tenant_id, actor_user_id, key, operation, request_hash, expires_at)
+select t.id, gen_random_uuid(), 'ensaio-' || v.k, 'ensaio', 'x', now() + v.i from app.tenants t, (values ('vencida', interval '-1 hour'), ('valida', interval '1 hour')) v(k, i);
 "@
-  $left = "select (select string_agg(status || ' ' || (now()::date - observed_at::date), ', ' order by status, observed_at) from app.address_observations) || ' | ' || (select string_agg((now()::date - received_at::date)::text, ', ' order by received_at) from app.courier_positions)"
+  $left = "select (select string_agg(status || ' ' || (now()::date - observed_at::date), ', ' order by status, observed_at) from app.address_observations) || ' | ' || (select string_agg((now()::date - received_at::date)::text, ', ' order by received_at) from app.courier_positions) || ' | logins vencidos ' || (select count(*) from app.sessions where expires_at < now()) || ', em uso ' || (select least(count(*), 1) from app.sessions where expires_at > now()) || ' | ' || (select string_agg(key, ', ' order by key) from app.idempotency_keys where operation = 'ensaio')"
   $seed | docker exec -i "$project-db-1" psql -U delivery_admin -d delivery -v ON_ERROR_STOP=1 -q | Out-Null
   $before = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc $left
   docker restart "$project-cleanup-1" | Out-Null
   $ch = ''; $t2 = Get-Date
   while ($ch -ne 'healthy' -and ((Get-Date) - $t2).TotalSeconds -lt 30) { Start-Sleep -Milliseconds 500; $ch = docker inspect -f '{{.State.Health.Status}}' "$project-cleanup-1" }
   $after = docker exec "$project-db-1" psql -U delivery_admin -d delivery -Atc $left
-  Check 'limpeza diária apaga só o que venceu' (($before -eq 'accepted 181, pending 181, pending 179, rejected 181 | 31, 29') -and
-    ($after -eq 'accepted 181, pending 179 | 29')) "antes: $before; depois: $after"
+  Check 'limpeza diária apaga só o que venceu' (($before -eq 'accepted 181, pending 181, pending 179, rejected 181 | 31, 29 | logins vencidos 1, em uso 1 | ensaio-valida, ensaio-vencida') -and
+    ($after -eq 'accepted 181, pending 179 | 29 | logins vencidos 0, em uso 1 | ensaio-valida')) "antes: $before; depois: $after"
   $cport = docker port "$project-cleanup-1"
   Check 'limpeza diária saudável e sem porta publicada' (($ch -eq 'healthy') -and -not $cport) "$ch $cport"
 

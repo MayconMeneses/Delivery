@@ -1,8 +1,14 @@
 # D-15: prazo dos dados temporários
 
-**Situação:** opções preparadas em 2026-12-26, aguardando a decisão do dono. Nada é apagado antes disso.
+**Situação:** decidido e implementado em 2026-12-26.
 
-A limpeza diária (`cmd/cleanup`) já cuida dos pontos da porta (180 dias) e do trajeto (30 dias). Estes dados ainda ficam guardados para sempre:
+## Decisão do dono
+1. Registros de login: **6 meses** depois do vencimento.
+2. Respostas contra repetição: **ao vencer, em 24 horas**.
+3. Links vencidos: **30 dias** depois do vencimento.
+
+## O problema
+A limpeza diária (`cmd/cleanup`) já cuidava dos pontos da porta (180 dias) e do trajeto (30 dias). Estes dados ficavam guardados para sempre:
 
 | Dado | O que tem de pessoal | Até quando o sistema precisa dele |
 |---|---|---|
@@ -16,7 +22,7 @@ A limpeza diária (`cmd/cleanup`) já cuida dos pontos da porta (180 dias) e do 
 - LGPD (Lei 13.709/2018), art. 16: terminado o uso, o dado é eliminado, salvo exceções como a obrigação legal.
 - A validar com advogado: se o registro de login basta como registro de acesso.
 
-## Perguntas
+## Opções apresentadas
 1. **Registros de login:** a) 6 meses depois do vencimento (recomendado: cumpre o mínimo e não guarda além); b) 12 meses, com mais histórico para investigar um acesso estranho.
 2. **Respostas contra repetição:** a) ao vencer, em 24 horas (recomendado: depois disso só sobra uma cópia de dados do cliente); b) 7 dias, com mais folga para investigar um erro.
 3. **Links vencidos:** a) 30 dias depois de vencer (recomendado); b) na primeira limpeza depois de vencer.
@@ -29,5 +35,5 @@ Nenhum. Link vencido e link apagado dão a mesma resposta, e quem está conectad
 ## Fora desta decisão
 A auditoria (`audit_log`) também guarda dados de pedidos e clientes, mas é a prova de quem fez o quê. O prazo dela, dos pedidos e dos clientes depende das obrigações fiscais e da análise com advogado.
 
-## Como será feito
-Mesmo padrão das limpezas atuais: a própria política do banco só deixa apagar o que venceu, mesmo que o comando erre, e a aplicação continua sem permissão de apagar.
+## Como funciona
+Mesmo padrão das outras limpezas: a própria política do banco só deixa apagar o que venceu, mesmo que o comando erre, e a aplicação continua sem permissão de apagar. O prazo está em dois lugares, que mudam juntos: `backend/internal/retention` e a migration `00021_expired_data_retention.sql`.

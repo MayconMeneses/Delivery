@@ -6,7 +6,7 @@
 // A chave é gravada na mesma transação do efeito: se o comando falhar, nada fica gravado
 // e o cliente pode tentar de novo com a mesma chave.
 // Reenvios simultâneos esperam o bloqueio da linha e então recebem a resposta gravada.
-// Pendente: limpeza de chaves expiradas (expires_at) por job.
+// Chaves vencidas (expires_at) saem na limpeza diária (internal/retention, D-15).
 package idempotency
 
 import (

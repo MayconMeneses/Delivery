@@ -1,5 +1,5 @@
 // Comando cleanup faz as limpezas com prazo decidido (LGPD, minimização): pontos da porta pendentes ou
-// recusados e trajeto dos entregadores. Usa o papel delivery_migrator; as políticas do banco só deixam
+// recusados, trajeto dos entregadores e dados temporários (D-15). Usa o papel delivery_migrator; as políticas do banco só deixam
 // apagar o que já venceu.
 //
 //	DELIVERY_MIGRATOR_DSN=... go run ./cmd/cleanup   uma vez, agora
@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/delivery/backend/internal/observations"
+	"github.com/delivery/backend/internal/retention"
 	"github.com/delivery/backend/internal/tracking"
 )
 
@@ -33,13 +34,31 @@ const (
 
 type task struct {
 	name string
-	days int
-	run  func(context.Context, pgx.Tx) (map[string]int64, error)
+	keep string
+	run  func(context.Context, pgx.Tx) (int64, error)
 }
 
-var tasks = []task{
-	{"pontos da porta", observations.RetentionDays, observations.PurgeExpired},
-	{"trajeto", tracking.RetentionDays, tracking.PurgeExpired},
+func allTasks() []task {
+	tasks := []task{
+		{"pontos da porta", fmt.Sprintf("%d dias", observations.RetentionDays), total(observations.PurgeExpired)},
+		{"trajeto", fmt.Sprintf("%d dias", tracking.RetentionDays), total(tracking.PurgeExpired)},
+	}
+	for _, r := range retention.Rules {
+		tasks = append(tasks, task{r.Name, r.Keep, r.Purge})
+	}
+	return tasks
+}
+
+// total soma a contagem por estabelecimento.
+func total(purge func(context.Context, pgx.Tx) (map[string]int64, error)) func(context.Context, pgx.Tx) (int64, error) {
+	return func(ctx context.Context, tx pgx.Tx) (int64, error) {
+		byTenant, err := purge(ctx, tx)
+		var sum int64
+		for _, n := range byTenant {
+			sum += n
+		}
+		return sum, err
+	}
 }
 
 func main() {
@@ -65,7 +84,7 @@ func run(ctx context.Context, args []string) error {
 	if dsn == "" {
 		return errors.New("defina DELIVERY_MIGRATOR_DSN")
 	}
-	clean := func(ctx context.Context) error { return cleanAll(ctx, dsn, tasks) }
+	clean := func(ctx context.Context) error { return cleanAll(ctx, dsn, allTasks()) }
 	switch mode {
 	case "once":
 		return clean(ctx)
@@ -117,22 +136,17 @@ func cleanAll(ctx context.Context, dsn string, tasks []task) error {
 	defer conn.Close(context.WithoutCancel(ctx))
 	var errs []error
 	for _, t := range tasks {
-		var byTenant map[string]int64
+		var n int64
 		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 			var e error
-			byTenant, e = t.run(ctx, tx)
+			n, e = t.run(ctx, tx)
 			return e
 		})
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", t.name, err))
 			continue
 		}
-		var total int64
-		for tenant, n := range byTenant {
-			total += n
-			log.Printf("%s: tenant %s: %d apagado(s)", t.name, tenant, n)
-		}
-		log.Printf("%s: total %d (prazo %d dias)", t.name, total, t.days)
+		log.Printf("%s: %d apagado(s) (prazo: %s)", t.name, n, t.keep)
 	}
 	return errors.Join(errs...)
 }

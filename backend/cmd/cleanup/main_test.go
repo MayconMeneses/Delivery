@@ -87,14 +87,14 @@ func TestOneFailureDoesNotStopTheOther(t *testing.T) {
 	broken := errors.New("quebrou")
 	ran := false
 	err := cleanAll(context.Background(), dsn, []task{
-		{"primeira", 1, func(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
+		{"primeira", "", func(ctx context.Context, tx pgx.Tx) (int64, error) {
 			_, _ = tx.Exec(ctx, "SELECT 1/0") // transação abortada, como numa falha real
-			return nil, broken
+			return 0, broken
 		}},
-		{"segunda", 1, func(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
+		{"segunda", "", func(ctx context.Context, tx pgx.Tx) (int64, error) {
 			_, err := tx.Exec(ctx, "SELECT 1")
 			ran = err == nil
-			return nil, err
+			return 0, err
 		}},
 	})
 	if !errors.Is(err, broken) || !ran {
