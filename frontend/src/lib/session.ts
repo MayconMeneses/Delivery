@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { api, ApiError, type Me } from './api'
 
 export const me = ref<Me | null>(null)
-/** true quando a sessão veio da cópia do aparelho porque não havia rede. */
+/** true quando a sessão veio da cópia do aparelho porque não deu para falar com o servidor. */
 export const sessionOffline = ref(false)
 
 // Cópia da última sessão (ids, perfil e permissões; nada de senha ou token), para o entregador
@@ -25,7 +25,7 @@ function remembered(): Me | null {
   }
 }
 
-/** Carrega a sessão atual; null se não houver sessão válida. Sem rede, usa a última sessão do aparelho. */
+/** Carrega a sessão atual; null se não houver sessão válida. Sem rede ou com o servidor fora, usa a última sessão do aparelho. */
 export async function loadMe(): Promise<Me | null> {
   try {
     me.value = await api.me()

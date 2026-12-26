@@ -48,6 +48,7 @@ async function load() {
     error.value = ''
     updatedAt.value = new Date()
     savedAt.value = null
+    sessionOffline.value = false
     if (me.value) saveTasks(me.value.user_id, t)
   } catch (e) {
     const saved = e instanceof ApiError && e.isNetwork && me.value ? loadTasks(me.value.user_id) : null

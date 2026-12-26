@@ -73,9 +73,10 @@ export type Outcome = 'offline' | 'later' | 'login' | 'reject'
 
 export function classify(e: unknown): Outcome {
   if (!(e instanceof ApiError)) return 'later'
+  // Servidor fora (5xx) espera cada vez mais, para não sobrecarregar a volta dele.
+  if (e.status >= 500 || e.status === 429) return 'later'
   if (e.isNetwork) return 'offline'
   if (e.isUnauthenticated) return 'login'
-  if (e.status >= 500 || e.status === 429) return 'later'
   return 'reject'
 }
 

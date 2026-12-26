@@ -236,6 +236,9 @@ export interface OrderLink { code: string; expires_at: string; store_name: strin
 
 export interface OrderItemInput { description: string; quantity: number; unit_price_cents: number }
 
+// Servidor reiniciando ou fora: quem responde é o proxy (502/504) ou a API sem banco (503).
+const DOWN = [502, 503, 504]
+
 /** Erro da API no formato RFC 9457. status 0 = falha de rede. */
 export class ApiError extends Error {
   constructor(
@@ -247,7 +250,8 @@ export class ApiError extends Error {
     super(detail)
     this.name = 'ApiError'
   }
-  get isNetwork() { return this.status === 0 }
+  /** Não deu para falar com o servidor: sem rede ou servidor fora. O comando pode ou não ter sido feito. */
+  get isNetwork() { return this.status === 0 || DOWN.includes(this.status) }
   get isConflict() { return this.status === 409 }
   get isUnauthenticated() { return this.status === 401 }
 }
@@ -294,7 +298,7 @@ export async function request<T>(method: string, path: string, body?: unknown, i
   if (!res.ok) {
     const p = (data ?? {}) as { code?: string; detail?: string }
     const retry = Number(res.headers.get('Retry-After') ?? '') || undefined
-    const err = new ApiError(res.status, p.code ?? 'http_' + res.status, p.detail ?? `Erro ${res.status}`, retry)
+    const err = new ApiError(res.status, p.code ?? 'http_' + res.status, p.detail ?? (DOWN.includes(res.status) ? 'O servidor está fora do ar por um momento. Tente de novo em instantes.' : `Erro ${res.status}`), retry)
     if (err.isUnauthenticated && path !== '/api/v1/auth/login') onUnauthenticated?.()
     throw err
   }
